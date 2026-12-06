@@ -222,6 +222,7 @@ module.exports.patch = fastify => ({
 			staffChannelParent: true,
 			staffChannelPing: true,
 			staffRoles: true,
+			teamId: true,
 			totalLimit: true,
 		};
 

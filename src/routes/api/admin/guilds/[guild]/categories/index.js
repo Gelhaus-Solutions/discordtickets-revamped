@@ -92,6 +92,7 @@ module.exports.get = fastify => ({
 						name: true,
 						requiredRoles: true,
 						staffRoles: true,
+						teamId: true,
 						tickets: {
 							select: {
 								closedAt: true,

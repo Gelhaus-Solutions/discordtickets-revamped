@@ -25,6 +25,10 @@ const {
 } = require('../../../../../lib/components-v2');
 const { STATE_FIELDS } = require('../../../../../lib/tickets/emoji-settings');
 const { resolveGuildChannel } = require('../../../../../lib/misc');
+const {
+	activeRoleIds,
+	syncRoleIds,
+} = require('../../../../../lib/blocklist');
 
 // The bot profile fields live behind the customization endpoint. botAvatar and
 // botBanner are base64 data URIs of up to 8 MiB each, so returning them here
@@ -40,6 +44,10 @@ module.exports.get = fastify => ({
 			await client.prisma.guild.create({ data: { id } });
 
 		for (const field of CUSTOMIZATION_FIELDS) delete settings[field];
+
+		// Not a column any more; derived from the entries so the settings page
+		// shows who is blocked as it always did.
+		settings.blocklist = await activeRoleIds(client, id);
 
 		// What a category inherits when it overrides nothing — the guild's own
 		// values, falling back to the built-ins. The dashboard needs these to show
@@ -70,7 +78,11 @@ module.exports.get = fastify => ({
 // (with stricter validation). Relations (categories, tags, …) are excluded
 // to prevent client payloads from rewriting nested data. Shared with the guild
 // importer so the two lists cannot drift.
-const ALLOWED_SETTINGS_FIELDS = new Set(GUILD_SETTINGS_FIELDS);
+//
+// `blocklist` is accepted here although it is no longer a column: it is the
+// array the settings page has always sent, kept working by `syncRoleIds` until
+// the blocklist, which now has reasons, authors and expiry, has a page of its own.
+const ALLOWED_SETTINGS_FIELDS = new Set([...GUILD_SETTINGS_FIELDS, 'blocklist']);
 
 /**
  * Validate the JSON columns the UI can write.
@@ -259,6 +271,17 @@ module.exports.patch = fastify => ({
 			throw new Error('The log channel must be a channel in this server.');
 		}
 		const original = await client.prisma.guild.findUnique({ where: { id } });
+		// Handled by the blocklist, not written to the guild row.
+		const { blocklist } = data;
+		delete data.blocklist;
+		if (blocklist !== undefined) {
+			if (original) original.blocklist = await activeRoleIds(client, id);
+			await syncRoleIds(client, {
+				actorId: req.user.id,
+				guildId: id,
+				ids: blocklist,
+			});
+		}
 		const settings = await client.prisma.guild.update({
 			data: dbNulls(data, GUILD_JSON_NULLABLE),
 			include: { categories: { select: { id: true } } },
@@ -287,6 +310,7 @@ module.exports.patch = fastify => ({
 
 		// don't log the categories
 		delete settings.categories;
+		if (blocklist !== undefined) settings.blocklist = await activeRoleIds(client, id);
 
 		logAdminEvent(client, {
 			action: 'update',

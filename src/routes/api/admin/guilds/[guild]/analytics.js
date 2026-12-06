@@ -1,5 +1,7 @@
 'use strict';
 
+const { teamBreakdown: computeTeamBreakdown } = require('../../../../../lib/teams');
+
 /** Widest reportable window (~2 years). Bounds the per-day loop below. */
 const MAX_RANGE_MS = 730 * 24 * 60 * 60 * 1000;
 /** Default window when `since` is not supplied. */
@@ -94,10 +96,27 @@ module.exports.get = fastify => ({
 			select: {
 				id: true,
 				name: true,
+				teamId: true,
 			},
 			where: { guildId },
 		});
 		const catMap = Object.fromEntries(categoriesRaw.map(c => [c.id, c.name]));
+
+		// Per team: a ticket counts for the team of its category.
+		const teamsRaw = await client.prisma.team.findMany({
+			select: {
+				id: true,
+				name: true,
+			},
+			where: { guildId },
+		});
+		const teamBreakdown = teamsRaw.length > 0
+			? computeTeamBreakdown(
+				tickets,
+				new Map(categoriesRaw.filter(c => c.teamId !== null).map(c => [c.id, c.teamId])),
+				teamsRaw,
+			)
+			: [];
 
 		const categoryBreakdown = {};
 		for (const t of tickets) {
@@ -325,6 +344,7 @@ module.exports.get = fastify => ({
 			priorityBreakdown,
 			ratingCounts,
 			summary,
+			teamBreakdown,
 			ticketsByHour,
 			ticketsPerDay: filledTicketsPerDay,
 		};
