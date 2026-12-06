@@ -2,6 +2,7 @@
 
 const { version } = require('../../package.json');
 const { md5 } = require('./misc');
+const { gatherGuilds } = require('./shards-http');
 const {
 	pools,
 	quickPool,
@@ -50,6 +51,8 @@ async function sendToHouston(client) {
 		_sum: { messageCount: true },
 	});
 	const messages = users._sum.messageCount;
+	// The report covers every guild, wherever its shard runs.
+	const memberCounts = new Map((await gatherGuilds(client)).found.map(guild => [guild.id, guild.memberCount]));
 	const stats = {
 		activated_users: users._count,
 		arch: process.arch,
@@ -57,9 +60,9 @@ async function sendToHouston(client) {
 		// this gets a dedicated pool so it doesn't block other stats uses
 		guilds: await quickPool(.25, 'stats', pool => Promise.all(
 			guilds
-				.filter(guild => client.guilds.cache.has(guild.id))
+				.filter(guild => memberCounts.has(guild.id))
 				.map(guild => {
-					guild.members = client.guilds.cache.get(guild.id).memberCount;
+					guild.members = memberCounts.get(guild.id);
 					return pool.queue(w => w.aggregateGuildForHouston(guild, messages));
 				}),
 		)),

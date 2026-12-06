@@ -12,6 +12,9 @@ const { pathToFileURL } = require('url');
 const { collectRouteFiles } = require('./lib/routes');
 const { getPrivilegeLevel } = require('./lib/users');
 const { recordRequest } = require('./lib/metrics');
+const {
+	clientAddress, createShardRouter, isPeerRequest,
+} = require('./lib/shards-http');
 const { format } = require('util');
 const { hkdfSync } = require('crypto');
 
@@ -54,7 +57,13 @@ module.exports = async client => {
 	});
 
 	// rate limiting (defense-in-depth; per-route stricter limits below)
+	//
+	// Sharded, a request may have been forwarded from another process, so the
+	// address that counts is the one that process saw; and the processes' own
+	// calls to each other are not traffic to limit.
 	await fastify.register(require('@fastify/rate-limit'), {
+		allowList: req => isPeerRequest(req) && req.url.startsWith('/internal/'),
+		keyGenerator: clientAddress,
 		max: 300,
 		timeWindow: '1 minute',
 	});
@@ -288,6 +297,10 @@ module.exports = async client => {
 			});
 		}
 	});
+
+	// Sharded: a guild's requests are answered by the process holding it. Added
+	// before the routes so it runs ahead of every one of their own hooks.
+	if (client.shardConfig.enabled) fastify.addHook('onRequest', createShardRouter(client));
 
 	// body processing — own keys only (avoid walking prototype if upstream
 	// hands us a polluted object).

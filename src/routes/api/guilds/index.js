@@ -1,25 +1,21 @@
-const { getPrivilegeLevel } = require('../../../lib/users');
-const { iconURL } = require('../../../lib/misc');
+const { gatherGuilds } = require('../../../lib/shards-http');
 
 module.exports.get = fastify => ({
 	handler: async (req, res) => {
 		const { client } = req.routeOptions.config;
 		const guilds = await (await fetch('https://discordapp.com/api/users/@me/guilds', { headers: { 'Authorization': `Bearer ${req.user.accessToken}` } })).json();
-		res.send(
-			await Promise.all(
-				guilds
-					.filter(partialGuild => client.guilds.cache.has(partialGuild.id))
-					.map(async partialGuild => {
-						const guild = client.guilds.cache.get(partialGuild.id);
-						return {
-							id: guild.id,
-							logo: iconURL(guild),
-							name: guild.name,
-							privilegeLevel: await getPrivilegeLevel(await guild.members.fetch(req.user.id)),
-						};
-					}),
-			),
-		);
+		// Across every shard: the member's privilege level is worked out by the
+		// process that holds each guild.
+		const { found } = await gatherGuilds(client, {
+			ids: guilds.map(guild => guild.id),
+			userId: req.user.id,
+		});
+		res.send(found.map(guild => ({
+			id: guild.id,
+			logo: guild.logo,
+			name: guild.name,
+			privilegeLevel: guild.privilegeLevel,
+		})));
 	},
 	onRequest: [fastify.authenticate],
 });

@@ -5,9 +5,7 @@ const pkg = require('../../../package.json');
 const {
 	getAverageTimes, getAverageRating,
 } = require('../../lib/stats');
-const { pools } = require('../../lib/threads');
-
-const { stats } = pools;
+const { gatherGuilds } = require('../../lib/shards-http');
 
 module.exports.get = () => ({
 	handler: async req => {
@@ -16,6 +14,8 @@ module.exports.get = () => ({
 		const cacheKey = 'cache/stats/client';
 		let cached = await client.keyv.get(cacheKey);
 		if (!cached) {
+			// Every shard's guilds, not just this process's.
+			const everywhere = await gatherGuilds(client);
 			const [
 				categories,
 				members,
@@ -25,7 +25,7 @@ module.exports.get = () => ({
 				users,
 			] = await Promise.all([
 				client.prisma.category.count(),
-				stats.queue(w => w.sum(client.guilds.cache.map(g => g.memberCount))),
+				everywhere.members,
 				client.prisma.tag.count(),
 				client.prisma.ticket.count(),
 				client.prisma.ticket.findMany({
@@ -63,7 +63,7 @@ module.exports.get = () => ({
 					avgResolutionTime: ms(avgResolutionTime),
 					avgResponseTime: ms(avgResponseTime),
 					categories,
-					guilds: client.guilds.cache.size,
+					guilds: everywhere.guilds,
 					members,
 					tags,
 					tickets,
@@ -71,7 +71,8 @@ module.exports.get = () => ({
 				username: client.user.username,
 				version: pkg.version,
 			};
-			await client.keyv.set(cacheKey, cached, ms('15m'));
+			// A total missing a shard that did not answer is not worth keeping.
+			if (!everywhere.partial) await client.keyv.set(cacheKey, cached, ms('15m'));
 		}
 		return cached;
 	},
