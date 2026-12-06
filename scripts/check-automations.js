@@ -2486,6 +2486,7 @@ function stubRunners(overrides = {}) {
 		const ctxFor = over => ({
 			client: {},
 			getSettings: async () => ({ disableDMs: false }),
+			isDmOptedOut: async () => false,
 			getTicket: async () => ({
 				createdById: 'u1',
 				id: 't1',

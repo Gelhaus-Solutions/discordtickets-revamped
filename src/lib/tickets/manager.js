@@ -18,6 +18,7 @@ const { createWriteStream } = require('node:fs');
 const { Readable } = require('node:stream');
 const { createInterface } = require('node:readline');
 const { iconURL } = require('../misc');
+const { isDmOptedOut } = require('../dm-preference');
 const pkg = require('../../../package.json');
 const {
 	ActionRowBuilder,
@@ -2748,10 +2749,11 @@ module.exports = class TicketManager {
 		// `ticket` was reassigned from the update() above, so `ticket.guild` is
 		// straight from the database — not the 3-minute getTicket cache — and the
 		// setting takes effect on the next close.
+		// The member's own opt-out (`/dms`) comes on top of the server's switch.
 		if (!ticket.guild.disableDMs) {
 			try {
 				const creator = guild.members.cache.get(ticket.createdById);
-				if (creator) {
+				if (creator && !await isDmOptedOut(this.client.prisma, creator.id)) {
 					await creator.send({
 						components: dmComponents,
 						embeds: [dmEmbed],

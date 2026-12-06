@@ -15,6 +15,7 @@
 
 const { LIMITS } = require('./errors');
 const { needsLazy } = require('../placeholders');
+const { isDmOptedOut } = require('../dm-preference');
 
 class Context {
 	/**
@@ -123,6 +124,14 @@ class Context {
 
 	getSettings() {
 		return this._once('settings', () => this.client.prisma.guild.findUnique({ where: { id: this.guildId } }));
+	}
+
+	/**
+	 * Whether this member has opted out of the bot's DMs (`/dms`). Memoised per
+	 * member for the run, like the guild's own setting beside it.
+	 */
+	isDmOptedOut(userId) {
+		return this._once(`dm-opt-out:${userId}`, () => isDmOptedOut(this.client.prisma, userId));
 	}
 
 	/**

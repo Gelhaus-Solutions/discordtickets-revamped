@@ -677,6 +677,7 @@ function makeRunners(client, runNested) {
 			if (settings?.disableDMs) return skip('dms_disabled');
 			const member = await ctx.resolveSubject(node.params.subject);
 			if (!member) return skip('unknown_member');
+			if (await ctx.isDmOptedOut(member.id)) return skip('dm_opted_out');
 			await member.send(await renderMessage(client, node, ctx, 'dm'));
 			return {};
 		}),
@@ -845,6 +846,9 @@ function makeRunners(client, runNested) {
 				target = await ctx.getTicketChannel();
 			}
 			if (!target?.send) return skip(dm ? 'unknown_member' : 'unknown_channel');
+			// The member's own refusal, checked once the target is known and
+			// before the render for the same reason.
+			if (dm && await ctx.isDmOptedOut(target.id)) return skip('dm_opted_out');
 
 			// Reads the stored copy when there is one and regenerates when there is
 			// not. Under `trigger.ticket.closed` the close path has just written
