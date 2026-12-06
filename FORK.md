@@ -24,6 +24,7 @@ repeating it.
 | [Panels](#panels-and-the-block-editor) | Multiple ticket panels per server, edited visually | Partial |
 | [Block editor](#panels-and-the-block-editor) | Compose Discord Components V2 messages without JSON | — |
 | [Settings dashboard](#the-dashboard) | In-repo, not a separate deployment | Separate repo |
+| [Role permissions](#role-permissions) | Grant settings, staff dashboard or feedback access per role | — |
 | [Member portal](#the-portal) | Members see their own tickets; staff get a queue | — |
 | [Feedback portal](#feedback) | Every rating and comment, filterable | Partial |
 | [HTML transcripts](#transcripts) | Rendered transcripts with a searchable archive | Text only |
@@ -126,6 +127,18 @@ The member-facing side. Members see the tickets they have opened; staff get a
 queue of what needs attention — unclaimed, never answered, gone quiet, or
 waiting on staff — without needing the admin permissions the settings panel
 requires.
+
+### Role permissions
+
+Access follows Discord by default: the owner and anyone with Manage Server open
+the settings, a configured staff role opens the staff dashboard. Under
+General settings, any role can also be granted **Settings**, **Staff
+dashboard** or **Feedback**. Grants only add access. Managers always hold all
+three, staff roles keep the staff dashboard, and a server that sets nothing
+behaves as before. Only a manager can edit the table. Settings and Feedback
+still ask for the extra Discord permission scope on sign-in, as the settings
+always have. Staff dashboard access does not give a role the bot's staff
+commands; those follow the staff roles.
 
 ### Feedback
 
