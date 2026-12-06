@@ -5,6 +5,7 @@ const { colours } = require('leeks.js');
 const {
 	APP_DIR, DATA_DIR, ENV_FILE, dataDirProblem, envFileIsExposed, loadEnv,
 } = require('./lib/paths');
+const { loadShardConfig } = require('./lib/shards');
 
 const providers = ['mysql', 'postgresql'];
 
@@ -100,6 +101,17 @@ const env = {
 	S3_REGION: () => true, // optional (default "us-east-1")
 	S3_SECRET_ACCESS_KEY: () => true, // optional
 	S3_SESSION_TOKEN: () => true, // optional
+	// The three describe one setup, so one check reads them together.
+	SHARD_COUNT: () => {
+		try {
+			loadShardConfig();
+			return true;
+		} catch (error) {
+			return new Error(`or SHARD_IDS / SHARD_PEERS is invalid: ${error.message}`);
+		}
+	},
+	SHARD_IDS: () => true, // optional (the shards this process holds; required when SHARD_COUNT is more than 1)
+	SHARD_PEERS: () => true, // optional (`0-3=http://bot-a:8169;4-7=http://bot-b:8169`; how a process reaches the others)
 	STATS_URL: () => true, // optional (Houston-compatible endpoint; stats are not reported when unset)
 	STORAGE_DRIVER: v =>
 		!v || ['local', 's3'].includes(v) ||

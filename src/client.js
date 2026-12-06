@@ -22,9 +22,13 @@ const TicketManager = require('./lib/tickets/manager');
 const { AutomationManager } = require('./lib/automations/manager');
 const temporal = require('./lib/temporal');
 const ms = require('ms');
+const { loadShardConfig } = require('./lib/shards');
 
 module.exports = class Client extends FrameworkClient {
 	constructor() {
+		// Read first: `super()` needs it, and a bad value should stop the boot
+		// before a gateway connection is opened.
+		const shardConfig = loadShardConfig();
 		super(
 			{
 				intents: [
@@ -44,12 +48,17 @@ module.exports = class Client extends FrameworkClient {
 					Partials.Message,
 					Partials.Reaction,
 				],
-				shards: 'auto',
+				// Sharded, this process connects only the shards it was given and
+				// owns the guilds on them. Otherwise discord.js decides, as before.
+				shards: shardConfig.enabled ? shardConfig.ids : 'auto',
+				...(shardConfig.enabled ? { shardCount: shardConfig.count } : {}),
 				waitGuildTimeout: ms('1h'),
 			},
 			{ baseDir: __dirname },
 		);
 
+		/** @type {import('./lib/shards').ShardConfig} */
+		this.shardConfig = shardConfig;
 		this.config = {};
 		this.log = {};
 		this.init();
