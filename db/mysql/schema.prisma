@@ -486,6 +486,7 @@ model Ticket {
 
 model User {
     createdAt       DateTime         @default(now())
+    dmOptOut        Boolean          @default(false)
     feedback        Feedback[]
     id              String           @id @db.VarChar(19)
     messageCount    Int              @default(0)
