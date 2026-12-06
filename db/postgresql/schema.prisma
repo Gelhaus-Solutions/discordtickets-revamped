@@ -324,6 +324,7 @@ model Guild {
     locale            String       @default("en-GB")
     logChannel        String?      @db.VarChar(19)
     memberLimit       Int?         // category default
+    layoutTemplates   LayoutTemplate[]
     panels            Panel[]
     pingRoles         Json?        // category default
     priorityEmojis    Json?        // category default
@@ -342,6 +343,28 @@ model Guild {
     workingHours      Json         @default("[\"UTC\", [\"00:00\",\"23:59\"], [\"00:00\",\"23:59\"], [\"00:00\",\"23:59\"], [\"00:00\",\"23:59\"], [\"00:00\",\"23:59\"], [\"00:00\",\"23:59\"], [\"00:00\",\"23:59\"]]")
 
     @@map("guilds")
+}
+
+model LayoutTemplate {
+    // Which part of a message `content` is: 'layout' (the whole `{version, blocks}`
+    // document), 'container' (one container block) or 'block' (one block that
+    // sits inside a container). Fixed at creation, so a template never changes
+    // what it can be applied as.
+    scope       String   @db.VarChar(16)
+    // The part itself, in the same JSON the block editor stores in
+    // `Panel.layout`. Block ids are minted again whenever it is applied.
+    content     Json
+    createdAt   DateTime @default(now())
+    createdById String?  @db.VarChar(19)
+    description String?  @db.VarChar(200)
+    guild       Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+    guildId     String   @db.VarChar(19)
+    id          Int      @id @default(autoincrement())
+    name        String   @db.VarChar(100)
+    updatedAt   DateTime @updatedAt
+
+    @@unique([guildId, name])
+    @@map("layout_templates")
 }
 
 model Panel {
