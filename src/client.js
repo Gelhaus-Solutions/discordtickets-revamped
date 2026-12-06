@@ -20,6 +20,7 @@ const { join } = require('path');
 const YAML = require('yaml');
 const TicketManager = require('./lib/tickets/manager');
 const { AutomationManager } = require('./lib/automations/manager');
+const { PluginManager } = require('./lib/plugins');
 const temporal = require('./lib/temporal');
 const ms = require('ms');
 
@@ -118,6 +119,10 @@ module.exports = class Client extends FrameworkClient {
 			// dependency wiring to reach automations.
 			this.automations = new AutomationManager(this);
 
+			// Constructed here, started at `ready` (src/listeners/client/ready.js):
+			// a plugin's `activate` may use the database and the gateway.
+			this.plugins = new PluginManager(this);
+
 			this.supers = (process.env.SUPER ?? '').split(',');
 
 			/** @param {import('discord.js/typings').Interaction} interaction */
@@ -215,6 +220,13 @@ module.exports = class Client extends FrameworkClient {
 		// and Prisma were being torn down underneath it.
 		try {
 			await this.fastify?.close();
+		} catch (error) {
+			this.log.error(error);
+		}
+		// Before Temporal drains: a plugin may still be finishing work the worker
+		// handed it, and its nodes must exist until the last run is done.
+		try {
+			await this.plugins?.stop();
 		} catch (error) {
 			this.log.error(error);
 		}

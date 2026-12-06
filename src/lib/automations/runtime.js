@@ -33,7 +33,7 @@
 const Sentry = require('@sentry/node');
 const { recordAutomationRun } = require('../metrics');
 const { LIMITS } = require('./errors');
-const { NODE_TYPES } = require('./registry');
+const { nodeTypes } = require('./registry');
 const { triggerNodes } = require('./validate');
 
 /** Per-node outcomes recorded in `AutomationRun.steps`. */
@@ -152,7 +152,22 @@ async function runGraph(graph, ctx, queue, {
 			};
 		}
 
-		const type = NODE_TYPES[node.type];
+		const type = nodeTypes[node.type];
+		// A node of a plugin that has since been removed or switched off. Saving
+		// refuses such a node, but an automation saved while the plugin ran keeps
+		// it, and one missing step must not take the whole run down with a
+		// TypeError: this branch stops, the others run, and the log says why.
+		if (!type) {
+			executed.add(nodeId);
+			failure ??= `unknown_type:${nodeId}`;
+			trace.push({
+				e: 'unknown_type',
+				n: nodeId,
+				s: STEP.error,
+				t: node.type,
+			});
+			continue;
+		}
 		executed.add(nodeId);
 		ctx.budget.steps++;
 

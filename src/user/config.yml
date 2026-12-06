@@ -20,6 +20,15 @@ logs:
     enabled: true
     keepFor: 30
   level: info
+# Plugins installed in the data directory (`plugins/<id>/`). A plugin runs only
+# when it is listed here, with the permissions you grant it; a folder that is not
+# listed is never loaded. Restart the bot after changing this.
+#
+# plugins:
+#   weather:
+#     permissions: [http, storage]
+#     config: { units: metric }
+plugins: {}
 presence:
   activities:
     - name: /new

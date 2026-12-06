@@ -134,6 +134,12 @@ module.exports = class extends Listener {
 
 		await client.initAfterLogin();
 
+		// Before Temporal: its worker may resume a run parked on a wait at once,
+		// and a plugin's nodes have to be registered by then. Never fatal; a
+		// plugin that fails is reported in `client.plugins.list()` and the bot
+		// carries on without it.
+		await client.plugins.start().catch(error => client.log.error(error));
+
 		// Connect to Temporal, start the embedded worker, and ensure schedules.
 		// All durable/async/scheduled work runs through Temporal from here on.
 		//

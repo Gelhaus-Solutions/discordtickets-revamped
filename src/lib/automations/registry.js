@@ -65,6 +65,7 @@ const {
 const {
 	MAX_PATTERN_LENGTH, isSafePattern,
 } = require('../regex');
+const pluginNodes = require('../plugins/nodes');
 
 /** What a run context can hold. Triggers `provide` these; nodes `need` them. */
 const CAPABILITIES = [
@@ -2095,11 +2096,34 @@ const NODE_TYPES = {
 	},
 };
 
+/**
+ * Every node type this process knows: the built-ins above, then the ones
+ * plugins registered (`src/lib/plugins/nodes.js`).
+ *
+ * Read-only, and the lookup the validator, the interpreter and the dispatcher
+ * use, so a plugin node is a first-class step everywhere. `NODE_TYPES` itself
+ * stays the built-ins only: the editor's icon mirror is checked against it, and
+ * it is identical in every process whatever plugins are installed.
+ */
+const nodeTypes = new Proxy({}, {
+	get: (_, type) => (typeof type === 'string' ? NODE_TYPES[type] ?? pluginNodes.definition(type) : undefined),
+	has: (_, type) => typeof type === 'string' && (type in NODE_TYPES || pluginNodes.overlay.has(type)),
+	ownKeys: () => [...Object.keys(NODE_TYPES), ...pluginNodes.overlay.keys()],
+	getOwnPropertyDescriptor: (_, type) => (typeof type === 'string' && (type in NODE_TYPES || pluginNodes.overlay.has(type))
+		? {
+			configurable: true,
+			enumerable: true,
+			value: NODE_TYPES[type] ?? pluginNodes.definition(type),
+		}
+		: undefined),
+});
+
 /** Node type ids grouped by category, for the palette and the catalogue endpoint. */
-const NODE_CATEGORIES = ['trigger', 'condition', 'action', 'flow'].reduce((acc, category) => {
-	acc[category] = Object.keys(NODE_TYPES).filter(type => NODE_TYPES[type].category === category).sort();
+const categoriesOf = () => ['trigger', 'condition', 'action', 'flow'].reduce((acc, category) => {
+	acc[category] = Object.keys(nodeTypes).filter(type => nodeTypes[type].category === category).sort();
 	return acc;
 }, {});
+const NODE_CATEGORIES = categoriesOf();
 
 /**
  * Everything a node depends on: its declared `needs`, plus whatever its clauses
@@ -2107,7 +2131,7 @@ const NODE_CATEGORIES = ['trigger', 'condition', 'action', 'flow'].reduce((acc, 
  * capability check from quietly missing the dynamic cases.
  */
 function needsOf(node) {
-	const type = NODE_TYPES[node?.type];
+	const type = nodeTypes[node?.type];
 	if (!type) return [];
 	const needs = new Set(type.needs ?? []);
 	for (const capability of clauseNeeds(node.params)) needs.add(capability);
@@ -2152,7 +2176,7 @@ function needsOf(node) {
 function catalogue() {
 	return {
 		capabilities: CAPABILITIES,
-		categories: NODE_CATEGORIES,
+		categories: categoriesOf(),
 		clauseFields: Object.entries(CLAUSE_FIELDS).map(([field, d]) => ({
 			field,
 			label: d.label,
@@ -2163,7 +2187,7 @@ function catalogue() {
 		clauseOps: CLAUSE_OPS,
 		limits: LIMITS,
 		subjects: SUBJECTS,
-		types: Object.entries(NODE_TYPES).map(([type, d]) => ({
+		types: Object.entries(nodeTypes).map(([type, d]) => ({
 			category: d.category,
 			description: d.description,
 			durable: Boolean(d.durable),
@@ -2172,6 +2196,8 @@ function catalogue() {
 			outputLabels: d.outputLabels ?? {},
 			outputs: d.outputs,
 			params: d.params,
+			// Set for a node a plugin added, so the editor can say whose it is.
+			...(d.plugin ? { plugin: d.plugin } : {}),
 			provides: d.provides ?? [],
 			type,
 		})),
@@ -2183,6 +2209,7 @@ module.exports = {
 	CAPABILITIES,
 	CLAUSE_FIELDS,
 	CLAUSE_OPS,
+	FIELD_TYPES,
 	NODE_CATEGORIES,
 	NODE_TYPES,
 	SUBJECTS,
@@ -2192,6 +2219,7 @@ module.exports = {
 	isValidTimezone,
 	regexError,
 	needsOf,
+	nodeTypes,
 	usesLayout,
 	validateButtons,
 	validateClauses,

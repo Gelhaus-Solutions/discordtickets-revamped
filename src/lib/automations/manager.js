@@ -39,7 +39,11 @@ class AutomationManager {
 	constructor(client) {
 		/** @type {import("client")} */
 		this.client = client;
-		this.runners = makeRunners(client, (key, ctx) => this.runNested(key, ctx));
+		const builtIn = makeRunners(client, (key, ctx) => this.runNested(key, ctx));
+		// A plugin's node has its runner on `client.plugins`, which is looked up
+		// per call: plugins start after the client is built, and a plugin that
+		// stops takes its nodes with it.
+		this.runners = new Proxy(builtIn, { get: (target, type) => target[type] ?? (typeof type === 'string' ? this.client.plugins?.runnerFor(type) : undefined) });
 	}
 
 	/* ── storage ─────────────────────────────────────────────────────────────── */

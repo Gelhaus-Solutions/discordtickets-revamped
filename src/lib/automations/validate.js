@@ -22,7 +22,7 @@ const {
 	LIMITS,
 } = require('./errors');
 const {
-	NODE_TYPES,
+	nodeTypes,
 	needsOf,
 	validateParams,
 } = require('./registry');
@@ -54,7 +54,7 @@ const CAPABILITY_LABELS = {
  */
 function triggerNodes(graph) {
 	const nodes = Array.isArray(graph?.nodes) ? graph.nodes : [];
-	return nodes.filter(n => NODE_TYPES[n?.type]?.category === 'trigger');
+	return nodes.filter(n => nodeTypes[n?.type]?.category === 'trigger');
 }
 
 /**
@@ -245,7 +245,7 @@ function capabilitiesFrom(cone, order, edges, byId) {
 			}
 		}
 		into.set(id, available);
-		outOf.set(id, new Set([...available, ...(NODE_TYPES[byId.get(id)?.type]?.provides ?? [])]));
+		outOf.set(id, new Set([...available, ...(nodeTypes[byId.get(id)?.type]?.provides ?? [])]));
 	}
 	return into;
 }
@@ -326,9 +326,13 @@ function validateGraph(graph, options = {}) {
 		}
 		byId.set(node.id, node);
 
-		const type = NODE_TYPES[node.type];
+		const type = nodeTypes[node.type];
 		if (!type) {
-			push(`${at}.type`, 'unknown_type', `"${node.type}" is not a step this version of the bot understands`);
+			// A plugin's node, with the plugin gone or switched off: say so, because
+			// "this version of the bot" would send the admin looking for an update.
+			push(`${at}.type`, 'unknown_type', /^\w+\.plugin\./.test(String(node.type))
+				? `"${node.type}" belongs to a plugin that is not running on this bot`
+				: `"${node.type}" is not a step this version of the bot understands`);
 			return;
 		}
 		// The id prefix and the registry category must agree. This can only fail
@@ -380,9 +384,9 @@ function validateGraph(graph, options = {}) {
 
 	/* ── triggers ──────────────────────────────────────────────────────────── */
 
-	const triggers = nodes.filter(n => NODE_TYPES[n.type].category === 'trigger');
+	const triggers = nodes.filter(n => nodeTypes[n.type].category === 'trigger');
 	if (triggers.length === 0) push('nodes', 'no_trigger', 'The automation needs at least one trigger');
-	if (!nodes.some(n => NODE_TYPES[n.type].category === 'action')) {
+	if (!nodes.some(n => nodeTypes[n.type].category === 'action')) {
 		push('nodes', 'no_action', 'The automation does not do anything yet');
 	}
 	if (errors.length) fail();
@@ -422,19 +426,19 @@ function validateGraph(graph, options = {}) {
 			push(at, 'self_loop', 'A step cannot connect to itself');
 			return;
 		}
-		if (NODE_TYPES[to.type].category === 'trigger') {
+		if (nodeTypes[to.type].category === 'trigger') {
 			push(`${at}.to`, 'trigger_has_input', 'Nothing can lead into a trigger');
 			return;
 		}
 
-		const outputs = NODE_TYPES[from.type].outputs;
+		const outputs = nodeTypes[from.type].outputs;
 		if (!outputs.includes(edge.fromHandle)) {
 			push(
 				`${at}.fromHandle`,
 				'unknown_handle',
 				outputs.length === 0
-					? `"${NODE_TYPES[from.type].label}" does not lead anywhere`
-					: `"${edge.fromHandle}" is not an output of "${NODE_TYPES[from.type].label}"`,
+					? `"${nodeTypes[from.type].label}" does not lead anywhere`
+					: `"${edge.fromHandle}" is not an output of "${nodeTypes[from.type].label}"`,
 			);
 			return;
 		}
@@ -505,11 +509,11 @@ function validateGraph(graph, options = {}) {
 		for (const capability of needsOf(node)) {
 			const missing = feeders.filter(f => !f.available.get(node.id)?.has(capability));
 			if (missing.length === 0) continue;
-			const names = missing.map(f => `"${NODE_TYPES[f.trigger.type].label}"`).join(', ');
+			const names = missing.map(f => `"${nodeTypes[f.trigger.type].label}"`).join(', ');
 			push(
 				`nodes[${i}]`,
 				'missing_context',
-				`"${NODE_TYPES[node.type].label}" needs ${CAPABILITY_LABELS[capability] ?? capability}, which nothing before it under ${names} provides`,
+				`"${nodeTypes[node.type].label}" needs ${CAPABILITY_LABELS[capability] ?? capability}, which nothing before it under ${names} provides`,
 			);
 			break;
 		}

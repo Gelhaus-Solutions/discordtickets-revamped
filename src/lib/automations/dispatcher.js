@@ -26,6 +26,7 @@ const { Context } = require('./context');
 const { triggerNodes } = require('./validate');
 const { isSuppressed } = require('./discord');
 const regex = require('../regex');
+const pluginNodes = require('../plugins/nodes');
 
 /** `{depth, rootRunId}` for the currently-executing automation, if any. */
 const store = new AsyncLocalStorage();
@@ -154,7 +155,8 @@ function matches(node, payload) {
 	}
 
 	default:
-		return true;
+		// A plugin's trigger brings its own filter.
+		return pluginNodes.overlay.has(node.type) ? pluginNodes.matchesTrigger(node, payload) : true;
 	}
 }
 
@@ -264,6 +266,10 @@ async function emit(client, triggerType, payload) {
 	try {
 		if (!client.automations || !payload?.guildId) return;
 		const triggerTypes = Array.isArray(triggerType) ? triggerType : [triggerType];
+
+		// Plugins hear about it before the automations are looked at: they are
+		// subscribed to the event, not to a graph, and never delay or break it.
+		client.plugins?.dispatch(triggerTypes, payload);
 
 		const all = await client.automations.getForGuild(payload.guildId);
 		// The fast path, and the reason this is cheap enough for messageCreate.
