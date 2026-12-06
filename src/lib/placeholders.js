@@ -37,6 +37,7 @@
  * | `tag`         | a tag's content                                           |
  * | `presence`    | the bot's presence activity names, from `config.yml`      |
  * | `closeRequest`| the message asking a member to confirm closing a ticket   |
+ * | `footer`      | the text at the bottom of the bot's embeds                |
  *
  * A context appears as a **key** of an entry's `contexts` map when the
  * placeholder works there; its value is the note the picker shows, or `null`
@@ -80,6 +81,11 @@ const CONTEXTS = [
 		description: 'The message asking a member to confirm closing their ticket.',
 		id: 'closeRequest',
 		label: 'Close request',
+	},
+	{
+		description: 'The text at the bottom of the bot\'s embeds. Plain text, so only the server\'s own details are available.',
+		id: 'footer',
+		label: 'Footer',
 	},
 ];
 
@@ -280,6 +286,7 @@ const PLACEHOLDERS = [
 		contexts: {
 			automation: null,
 			closeRequest: null,
+			footer: null,
 			opening: null,
 			panel: null,
 			tag: null,
@@ -293,6 +300,7 @@ const PLACEHOLDERS = [
 		contexts: {
 			automation: null,
 			closeRequest: null,
+			footer: null,
 			opening: null,
 			panel: null,
 			tag: null,
@@ -463,7 +471,7 @@ const PLACEHOLDERS = [
 ];
 
 /** Contexts whose text is rendered by {@link substitute}. Presence is not one. */
-const SUBSTITUTED_CONTEXTS = ['opening', 'panel', 'channelName', 'automation', 'tag', 'closeRequest'];
+const SUBSTITUTED_CONTEXTS = ['opening', 'panel', 'channelName', 'automation', 'tag', 'closeRequest', 'footer'];
 
 const isSubstituted = placeholder =>
 	Object.keys(placeholder.contexts).some(id => SUBSTITUTED_CONTEXTS.includes(id));
