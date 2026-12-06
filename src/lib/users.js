@@ -2,6 +2,10 @@ const {
 	ApplicationCommandPermissionType,
 	PermissionsBitField,
 } = require('discord.js');
+const {
+	readRolePermissions,
+	resolvePermissions,
+} = require('./permissions');
 
 /**
  *
@@ -131,4 +135,56 @@ module.exports.getPrivilegeLevel = async member => {
 	else if (member.permissions.has(PermissionsBitField.Flags.ManageGuild)) return 2;
 	else if (await this.isStaff(member.guild, member.id)) return 1;
 	else return 0;
+};
+
+/**
+ * The guild's role-to-permission map, cached beside `cache/guild-staff` and
+ * dropped by `invalidateRolePermissions` whenever the settings route writes it.
+ *
+ * @param {import("discord.js").Guild} guild
+ * @returns {Promise<Record<string, string[]>>}
+ */
+const getRolePermissions = async guild => {
+	const key = `cache/guild-permissions:${guild.id}`;
+	const cached = await guild.client.keyv.get(key);
+	if (cached) return cached;
+	const row = await guild.client.prisma.guild.findUnique({
+		select: { rolePermissions: true },
+		where: { id: guild.id },
+	});
+	const map = readRolePermissions(row?.rolePermissions);
+	await guild.client.keyv.set(key, map);
+	return map;
+};
+
+module.exports.getRolePermissions = getRolePermissions;
+
+/**
+ * @param {import("discord.js").Guild} guild
+ * @returns {Promise<any>}
+ */
+module.exports.invalidateRolePermissions = guild => guild.client.keyv.delete(`cache/guild-permissions:${guild.id}`);
+
+/**
+ * What a member may open in the dashboard: the privilege level's baseline plus
+ * what their roles were granted. See lib/permissions.js.
+ *
+ * @param {import("discord.js").GuildMember} member
+ * @returns {Promise<Set<string>>}
+ */
+module.exports.getPermissions = async member => {
+	const level = await this.getPrivilegeLevel(member);
+	// Admins hold everything, so the map is not read for them.
+	if (level >= 2 || level < 0) {
+		return resolvePermissions({
+			level,
+			roleIds: [],
+			rolePermissions: null,
+		});
+	}
+	return resolvePermissions({
+		level,
+		roleIds: member.roles.cache.keys(),
+		rolePermissions: await getRolePermissions(member.guild),
+	});
 };

@@ -1,4 +1,7 @@
-const { getPrivilegeLevel } = require('../../../lib/users');
+const {
+	getPermissions,
+	getPrivilegeLevel,
+} = require('../../../lib/users');
 const { iconURL } = require('../../../lib/misc');
 
 module.exports.get = fastify => ({
@@ -11,11 +14,13 @@ module.exports.get = fastify => ({
 					.filter(partialGuild => client.guilds.cache.has(partialGuild.id))
 					.map(async partialGuild => {
 						const guild = client.guilds.cache.get(partialGuild.id);
+						const member = await guild.members.fetch(req.user.id);
 						return {
 							id: guild.id,
 							logo: iconURL(guild),
 							name: guild.name,
-							privilegeLevel: await getPrivilegeLevel(await guild.members.fetch(req.user.id)),
+							permissions: [...await getPermissions(member)].sort(),
+							privilegeLevel: await getPrivilegeLevel(member),
 						};
 					}),
 			),

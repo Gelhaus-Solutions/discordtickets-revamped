@@ -192,5 +192,5 @@ module.exports.get = fastify => ({
 			unratedCount,
 		};
 	},
-	onRequest: [fastify.authenticate, fastify.isAdmin],
+	onRequest: [fastify.authenticate, fastify.canViewFeedback],
 });

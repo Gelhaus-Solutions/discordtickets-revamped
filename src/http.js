@@ -10,7 +10,8 @@ const { join } = require('path');
 const { existsSync } = require('fs');
 const { pathToFileURL } = require('url');
 const { collectRouteFiles } = require('./lib/routes');
-const { getPrivilegeLevel } = require('./lib/users');
+const { getPermissions } = require('./lib/users');
+const { createPermissionGate } = require('./lib/access');
 const { recordRequest } = require('./lib/metrics');
 const { format } = require('util');
 const { hkdfSync } = require('crypto');
@@ -200,8 +201,17 @@ module.exports = async client => {
 		if (!guildMember) return res;
 	});
 
+	const requirePermission = createPermissionGate({
+		client,
+		fetchRequesterMember,
+		getPermissions,
+		isBrowserNavigation,
+		isServiceToken,
+		redirectToLogin,
+	});
+
 	/**
-	 * Guild staff, for the read-only staff views in the public portal.
+	 * The staff dashboard, for the read-only staff views in the public portal.
 	 *
 	 * Deliberately not `isAdmin` with a smaller number: there is no elevated
 	 * scope check here, so no `elevate: 'admin'` body and no second trip through
@@ -212,82 +222,20 @@ module.exports = async client => {
 	 *
 	 * The banned-guild 451 is kept, because a banned guild should not be served
 	 * at all, and so is the service-token bypass, which in practice belongs to a
-	 * SUPER and therefore scores 4 anyway.
+	 * SUPER and therefore holds every permission anyway.
 	 *
-	 * Not to be confused with `isStaff` in ./lib/users, which takes
-	 * `(guild, userId)` and answers the role question. This is the Fastify hook
-	 * around `getPrivilegeLevel`, which consults it.
+	 * Held by a configured staff role, by anyone who manages the guild, and by
+	 * any role granted `staff`. Not to be confused with `isStaff` in
+	 * ./lib/users, which takes `(guild, userId)` and answers the staff-role
+	 * question for the bot's own commands.
 	 */
-	fastify.decorate('isStaff', async (req, res) => {
-		const guildId = req.params.guild;
-		const guild = client.guilds.cache.get(guildId);
-		if (!guild) {
-			return res.code(404).send({
-				error: 'Not Found',
-				message: 'The requested resource could not be found.',
-				statusCode: 404,
-			});
-		}
-		if (client.banned_guilds.has(guildId)) {
-			return res.code(451).send({
-				error: 'Unavailable For Legal Reasons',
-				message: 'This guild has been banned for breaking the terms of service.',
-				statusCode: 451,
-			});
-		}
-		const guildMember = await fetchRequesterMember(req, res, guild);
-		if (!guildMember) return res;
-		if (await getPrivilegeLevel(guildMember) < 1) {
-			return res.code(403).send({
-				error: 'Forbidden',
-				message: 'You are not permitted for this action.',
-				statusCode: 403,
-			});
-		}
-	});
+	fastify.decorate('isStaff', (req, res) => requirePermission(req, res, 'staff', false));
 
-	fastify.decorate('isAdmin', async (req, res) => {
-		const guildId = req.params.guild;
-		const guild = client.guilds.cache.get(guildId);
-		if (!guild) {
-			return res.code(404).send({
-				error: 'Not Found',
-				message: 'The requested resource could not be found.',
-				statusCode: 404,
+	/** The settings dashboard and everything under /api/admin that is not feedback. */
+	fastify.decorate('isAdmin', (req, res) => requirePermission(req, res, 'settings', true));
 
-			});
-		}
-		if (client.banned_guilds.has(guildId)) {
-			return res.code(451).send({
-				error: 'Unavailable For Legal Reasons',
-				message: 'This guild has been banned for breaking the terms of service.',
-				statusCode: 451,
-			});
-		}
-		if (!isServiceToken(req.user) && !req.user.scopes?.includes('applications.commands.permissions.update')) {
-			// The dashboard reads `elevate` and re-authenticates itself; a
-			// browser navigation has no such handler, so send it round the
-			// admin login flow directly.
-			if (isBrowserNavigation(req)) return redirectToLogin(req, res, 'admin');
-			return res.code(401).send({
-				elevate: 'admin',
-				error: 'Unauthorised',
-				message: 'Extra scopes required; reauthenticate.',
-				statusCode: 401,
-			});
-		}
-		const guildMember = await fetchRequesterMember(req, res, guild);
-		if (!guildMember) return res;
-		const isAdmin = await getPrivilegeLevel(guildMember) >= 2;
-		if (!isAdmin) {
-			return res.code(403).send({
-				error: 'Forbidden',
-				message: 'You are not permitted for this action.',
-				statusCode: 403,
-
-			});
-		}
-	});
+	/** The admin feedback routes: individual responses, comments and authors. */
+	fastify.decorate('canViewFeedback', (req, res) => requirePermission(req, res, 'feedback', true));
 
 	// body processing — own keys only (avoid walking prototype if upstream
 	// hands us a polluted object).

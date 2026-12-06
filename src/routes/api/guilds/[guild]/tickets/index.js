@@ -7,7 +7,7 @@ const { crypto } = pools;
  * A member-level sibling of `/api/admin/guilds/:guild/tickets`, and deliberately
  * not a relaxation of it: that route lives in the admin tree beside destructive
  * endpoints and behind the elevated OAuth scope, and staff should not need
- * either to read a list. This one is behind `isStaff` (privilege >= 1) and can
+ * either to read a list. This one is behind `isStaff` (the `staff` permission) and can
  * only read open tickets.
  *
  * Closed tickets are not served here at all. They carry `closedReason` and a

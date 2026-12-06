@@ -8,7 +8,16 @@ const {
 	dbNulls,
 	guildDefaults,
 } = require('../../../../../lib/settings/inheritance');
-const { updateStaffRoles } = require('../../../../../lib/users');
+const {
+	getPrivilegeLevel,
+	invalidateRolePermissions,
+	updateStaffRoles,
+} = require('../../../../../lib/users');
+const {
+	PERMISSIONS,
+	planRolePermissionsChange,
+	readRolePermissions,
+} = require('../../../../../lib/permissions');
 const { isValidChannelEmoji } = require('../../../../../lib/emoji');
 const {
 	QuestionError,
@@ -60,6 +69,9 @@ module.exports.get = fastify => ({
 			feedbackDefault: defaultFeedbackQuestions(client.i18n.getLocale(settings.locale)),
 			inheritable: INHERITED_FIELDS,
 			inherited: guildDefaults(settings),
+			// Always an object, so the dashboard need not tell NULL from {}.
+			permissions: PERMISSIONS,
+			rolePermissions: readRolePermissions(settings.rolePermissions),
 		};
 	},
 	onRequest: [fastify.authenticate, fastify.isAdmin],
@@ -234,7 +246,7 @@ async function reconfigureStaleWorkflows(client, guildId, staleAfterMs) {
 }
 
 module.exports.patch = fastify => ({
-	handler: async req => {
+	handler: async (req, res) => {
 		const body = req.body ?? {};
 		const data = {};
 		for (const key of Object.keys(body)) {
@@ -252,6 +264,33 @@ module.exports.patch = fastify => ({
 		const client = req.routeOptions.config.client;
 		const id = req.params.guild;
 
+		// Who may open which area is decided by managers alone; see
+		// planRolePermissionsChange.
+		let rolePermissionsChanged = false;
+		if ('rolePermissions' in body) {
+			const stored = await client.prisma.guild.findUnique({
+				select: { rolePermissions: true },
+				where: { id },
+			});
+			const member = await client.guilds.cache.get(id).members.fetch(req.user.id);
+			const plan = planRolePermissionsChange({
+				level: await getPrivilegeLevel(member),
+				requested: body.rolePermissions,
+				stored: stored?.rolePermissions,
+			});
+			if (plan.changed) {
+				if (plan.forbidden) {
+					return res.code(403).send({
+						error: 'Forbidden',
+						message: 'Only a server manager can change role permissions.',
+						statusCode: 403,
+					});
+				}
+				rolePermissionsChanged = true;
+				data.rolePermissions = plan.value;
+			}
+		}
+
 		// The log channel must belong to *this* guild: it was written straight to
 		// the database, so an admin could point their audit log at a channel in
 		// someone else's server and have the bot narrate it there.
@@ -260,7 +299,7 @@ module.exports.patch = fastify => ({
 		}
 		const original = await client.prisma.guild.findUnique({ where: { id } });
 		const settings = await client.prisma.guild.update({
-			data: dbNulls(data, GUILD_JSON_NULLABLE),
+			data: dbNulls(data, [...GUILD_JSON_NULLABLE, 'rolePermissions']),
 			include: { categories: { select: { id: true } } },
 			where: { id },
 		});
@@ -277,6 +316,8 @@ module.exports.patch = fastify => ({
 			const guild = client.guilds.cache.get(id);
 			if (guild) await updateStaffRoles(guild);
 		}
+
+		if (rolePermissionsChanged) await invalidateRolePermissions(client.guilds.cache.get(id));
 
 		// Live-reconfigure running stale workflows when the threshold changed
 		// (fire-and-forget; must not delay or fail the settings response).
