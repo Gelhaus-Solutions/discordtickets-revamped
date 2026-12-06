@@ -13,6 +13,7 @@ const { reconcileCustomization } = require('../../lib/customization');
 const { sampleGauges } = require('../../lib/metrics');
 const { substituteIn } = require('../../lib/placeholders');
 const temporal = require('../../lib/temporal');
+const { gatherGuilds } = require('../../lib/shards-http');
 
 /**
  * Bring Temporal's automation schedules in line with the database.
@@ -55,17 +56,23 @@ async function reconcileAutomationSchedules(client) {
  * Every step is idempotent, so this can be retried until it succeeds.
  */
 async function bootstrapTemporal(client) {
+	// Which shards this process holds decides which queues its worker polls and
+	// which schedules it keeps; unsharded it changes nothing.
+	const shards = {
+		ids: client.shardConfig.ids,
+		primary: client.shardConfig.primary,
+	};
 	await temporal.initTemporalClient();
 	await temporal.startWorker({
 		checkForUpdates,
 		client,
 		saveHtmlTranscript,
 		sendToHouston,
-	});
+	}, shards);
 	await temporal.ensureSchedules({
 		stats: !!client.config.stats,
 		updates: !!client.config.updates,
-	});
+	}, shards);
 	// Register custom Search Attributes (TicketId/GuildId/UserId/WorkflowKind)
 	// before sync() starts workflows, so those starts are tagged. Non-fatal:
 	// when registration fails, starts simply omit the attributes.
@@ -86,7 +93,10 @@ async function bootstrapTemporal(client) {
 	// that in front of `sync()` means a slow or half-up Temporal delays
 	// re-arming every open ticket's stale workflow. Nothing else waits on
 	// the result, so it runs alongside startup and reports when it lands.
-	reconcileAutomationSchedules(client);
+	//
+	// Once for the fleet: it compares against every guild's automations, so a
+	// process that held only some of them would delete the rest's schedules.
+	if (client.shardConfig.primary) reconcileAutomationSchedules(client);
 }
 
 /**
@@ -131,6 +141,7 @@ module.exports = class extends Listener {
 		// process.title = `"[Discord Tickets] ${client.user.tag}"`; // too long and gets cut off
 		process.title = 'tickets';
 		client.log.success('Connected to Discord as "%s" over %d shards', client.user.tag, client.ws.shards.size);
+		if (client.shardConfig.enabled) client.log.info('Holding shards %s of %d', client.shardConfig.ids.join(', '), client.shardConfig.count);
 
 		await client.initAfterLogin();
 
@@ -179,7 +190,9 @@ module.exports = class extends Listener {
 		// silently dropped them.
 		await reconcileCustomization(client);
 
-		if (process.env.PUBLISH_COMMANDS === 'true') {
+		if (process.env.PUBLISH_COMMANDS === 'true' && !client.shardConfig.primary) {
+			client.log.info('Commands are published by the process holding shard 0');
+		} else if (process.env.PUBLISH_COMMANDS === 'true') {
 			client.log.info('Automatically publishing commands...');
 			client.commands.publish()
 				.then(commands => client.log.success('Published %d commands', commands?.size))
@@ -224,7 +237,7 @@ module.exports = class extends Listener {
 						avgRating: avgRating.toFixed(1),
 						avgResolutionTime: ms(avgResolutionTime),
 						avgResponseTime: ms(avgResponseTime),
-						guilds: client.guilds.cache.size,
+						guilds: (await gatherGuilds(client)).guilds,
 						openTickets: tickets.length - closedTickets.length,
 						totalTickets: tickets.length,
 					};

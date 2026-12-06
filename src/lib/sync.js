@@ -5,8 +5,16 @@ const { resolveCategory } = require('./settings/inheritance');
  * @param {import("client")} client
  */
 module.exports = async client => {
+	// Sharded, this process holds some of the guilds. Counters, cooldowns and
+	// stale workflows are only ever read by the process that holds the guild, so
+	// only its own are loaded; the cache has them by now, `ready` having fired.
+	const owned = client.shardConfig?.enabled ? { in: [...client.guilds.cache.keys()] } : undefined;
+
 	// load ticket numbers
-	const guilds = await client.prisma.guild.findMany({ select: { id: true } });
+	const guilds = await client.prisma.guild.findMany({
+		select: { id: true },
+		where: owned ? { id: owned } : undefined,
+	});
 	for (const guild of guilds) {
 		const { _max: { number: max } } = await client.prisma.ticket.aggregate({
 			_max: { number: true },
@@ -35,6 +43,7 @@ module.exports = async client => {
 				where: { open: true },
 			},
 		},
+		where: owned ? { guildId: owned } : undefined,
 	})).map(category => resolveCategory(category));
 	let deleted = 0;
 	let ticketCount = 0;
