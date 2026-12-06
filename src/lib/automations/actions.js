@@ -24,6 +24,7 @@
 const { LIMITS } = require('./errors');
 const { logAutomationEvent } = require('../logging');
 const { resolveEmoji } = require('../emoji');
+const { footerText } = require('../footer');
 const {
 	buildMessage,
 	substitute,
@@ -195,7 +196,7 @@ async function renderLayout(client, node, ctx, kind) {
 		categories: needsCategories ? await ctx.getCategories() : new Map(),
 		getMessage: client.i18n.getLocale(settings?.locale),
 		guild: {
-			footer: settings?.footer ?? null,
+			footer: footerText(settings?.footer ?? null, guild),
 			iconURL: guild?.iconURL() ?? null,
 			primaryColour: settings?.primaryColour ?? null,
 		},

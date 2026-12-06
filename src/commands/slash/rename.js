@@ -1,5 +1,6 @@
 const { SlashCommand } = require('@eartharoid/dbf');
 const ExtendedEmbedBuilder = require('../../lib/embed');
+const { footerFor } = require('../../lib/footer');
 const {
 	MessageFlags,
 	ApplicationCommandOptionType,
@@ -56,10 +57,7 @@ module.exports = class RenameSlashCommand extends SlashCommand {
 			const getMessage = client.i18n.getLocale(settings.locale);
 			return await interaction.editReply({
 				embeds: [
-					new ExtendedEmbedBuilder({
-						iconURL: interaction.guild.iconURL(),
-						text: settings.footer,
-					})
+					new ExtendedEmbedBuilder(footerFor(interaction.guild, settings))
 						.setColor(settings.errorColour)
 						.setTitle(getMessage('misc.not_ticket.title'))
 						.setDescription(getMessage('misc.not_ticket.description')),
@@ -77,10 +75,7 @@ module.exports = class RenameSlashCommand extends SlashCommand {
 		) {
 			return await interaction.editReply({
 				embeds: [
-					new ExtendedEmbedBuilder({
-						iconURL: interaction.guild.iconURL(),
-						text: ticket.guild.footer,
-					})
+					new ExtendedEmbedBuilder(footerFor(interaction.guild, ticket.guild))
 						.setColor(ticket.guild.errorColour)
 						.setTitle(getMessage('commands.slash.rename.not_staff.title'))
 						.setDescription(getMessage('commands.slash.rename.not_staff.description')),
@@ -101,10 +96,7 @@ module.exports = class RenameSlashCommand extends SlashCommand {
 		if (renamed.reason === 'invalid_name') {
 			return await interaction.editReply({
 				embeds: [
-					new ExtendedEmbedBuilder({
-						iconURL: interaction.guild.iconURL(),
-						text: ticket.guild.footer,
-					})
+					new ExtendedEmbedBuilder(footerFor(interaction.guild, ticket.guild))
 						.setColor(ticket.guild.errorColour)
 						.setTitle(getMessage('commands.slash.rename.invalid.title'))
 						.setDescription(getMessage('commands.slash.rename.invalid.description')),
@@ -115,10 +107,7 @@ module.exports = class RenameSlashCommand extends SlashCommand {
 		if (renamed.reason === 'rate_limited') {
 			return await interaction.editReply({
 				embeds: [
-					new ExtendedEmbedBuilder({
-						iconURL: interaction.guild.iconURL(),
-						text: ticket.guild.footer,
-					})
+					new ExtendedEmbedBuilder(footerFor(interaction.guild, ticket.guild))
 						.setColor(ticket.guild.errorColour)
 						.setTitle(getMessage('commands.slash.rename.ratelimited.title'))
 						.setDescription(getMessage('commands.slash.rename.ratelimited.description')),
@@ -130,10 +119,7 @@ module.exports = class RenameSlashCommand extends SlashCommand {
 		// Respond with a success message (show only the user-provided portion)
 		await interaction.editReply({
 			embeds: [
-				new ExtendedEmbedBuilder({
-					iconURL: interaction.guild.iconURL(),
-					text: ticket.guild.footer,
-				})
+				new ExtendedEmbedBuilder(footerFor(interaction.guild, ticket.guild))
 					.setColor(ticket.guild.successColour)
 					.setTitle(getMessage('commands.slash.rename.success.title'))
 					.setDescription(getMessage('commands.slash.rename.success.description', { name: rawName })),

@@ -1,6 +1,7 @@
 const { SlashCommand } = require('@eartharoid/dbf');
 const { MessageFlags } = require('discord.js');
 const ExtendedEmbedBuilder = require('../../lib/embed');
+const { footerFor } = require('../../lib/footer');
 const { isStaff } = require('../../lib/users');
 const { ensureStaffChannel } = require('../../lib/tickets/mutations');
 
@@ -34,10 +35,7 @@ module.exports = class PrivateChannelSlashCommand extends SlashCommand {
 		const getMessage = client.i18n.getLocale(settings.locale);
 		const ticket = await client.tickets.getTicket(interaction.channel.id, false, interaction.guild.id);
 
-		const errorEmbed = key => new ExtendedEmbedBuilder({
-			iconURL: interaction.guild.iconURL(),
-			text: settings.footer,
-		})
+		const errorEmbed = key => new ExtendedEmbedBuilder(footerFor(interaction.guild, settings))
 			.setColor(settings.errorColour)
 			.setTitle(getMessage(`${key}.title`))
 			.setDescription(getMessage(`${key}.description`));
@@ -74,10 +72,7 @@ module.exports = class PrivateChannelSlashCommand extends SlashCommand {
 
 		return await interaction.editReply({
 			embeds: [
-				new ExtendedEmbedBuilder({
-					iconURL: interaction.guild.iconURL(),
-					text: settings.footer,
-				})
+				new ExtendedEmbedBuilder(footerFor(interaction.guild, settings))
 					.setColor(settings.successColour)
 					.setTitle(getMessage(`commands.slash.private-channel.success.${result.created ? 'created' : 'exists'}.title`))
 					.setDescription(getMessage(

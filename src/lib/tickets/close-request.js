@@ -3,6 +3,7 @@ const {
 } = require('discord.js');
 const { buildMessage } = require('../components-v2');
 const ExtendedEmbedBuilder = require('../embed');
+const { footerText } = require('../footer');
 
 /**
  * The close request: the message asking the member who opened a ticket to
@@ -179,7 +180,7 @@ function buildCloseRequest({
 	const built = buildMessage(layout, {
 		getMessage,
 		guild: {
-			footer: guild.footer,
+			footer: footerText(guild.footer, guild),
 			primaryColour,
 		},
 		kind: 'closeRequest',

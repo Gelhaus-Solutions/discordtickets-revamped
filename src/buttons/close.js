@@ -1,5 +1,6 @@
 const { Button } = require('@eartharoid/dbf');
 const ExtendedEmbedBuilder = require('../lib/embed');
+const { footerFor } = require('../lib/footer');
 const { isStaff } = require('../lib/users');
 const { MessageFlags } = require('discord.js');
 const temporal = require('../lib/temporal');
@@ -105,10 +106,7 @@ module.exports = class CloseButton extends Button {
 						await interaction.update({
 							components: [],
 							embeds: [
-								new ExtendedEmbedBuilder({
-									iconURL: interaction.guild.iconURL(),
-									text: ticket.guild.footer,
-								})
+								new ExtendedEmbedBuilder(footerFor(interaction.guild, ticket.guild))
 									.setColor(ticket.guild.errorColour)
 									.setDescription(getMessage('ticket.close.rejected', { user: interaction.user.toString() }))
 									.setFooter({ text: null }),

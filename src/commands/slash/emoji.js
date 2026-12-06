@@ -1,6 +1,7 @@
 const { SlashCommand } = require('@eartharoid/dbf');
 const { ApplicationCommandOptionType } = require('discord.js');
 const ExtendedEmbedBuilder = require('../../lib/embed');
+const { footerFor } = require('../../lib/footer');
 const { isStaff } = require('../../lib/users');
 const { setTicketEmoji } = require('../../lib/tickets/mutations');
 
@@ -65,10 +66,7 @@ module.exports = class EmojiSlashCommand extends SlashCommand {
 
 		const settings = await client.prisma.guild.findUnique({ where: { id: interaction.guild.id } });
 		const getMessage = client.i18n.getLocale(settings.locale);
-		const embed = () => new ExtendedEmbedBuilder({
-			iconURL: interaction.guild.iconURL(),
-			text: settings.footer,
-		});
+		const embed = () => new ExtendedEmbedBuilder(footerFor(interaction.guild, settings));
 
 		const ticket = await client.prisma.ticket.findUnique({ where: { id: interaction.channel.id } });
 		if (!ticket) {

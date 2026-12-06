@@ -1,5 +1,6 @@
 const ms = require('ms');
 const { MessageFlags } = require('discord.js');
+const { footerText } = require('./footer');
 const {
 	LayoutError,
 	buildMessage,
@@ -143,7 +144,7 @@ async function renderPanel(client, panel, settings) {
 		categories,
 		getMessage: client.i18n.getLocale(settings.locale),
 		guild: {
-			footer: settings.footer,
+			footer: footerText(settings.footer, guild),
 			iconURL: guild?.iconURL() ?? null,
 			primaryColour: settings.primaryColour,
 		},

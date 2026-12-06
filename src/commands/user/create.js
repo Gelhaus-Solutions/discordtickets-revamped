@@ -1,6 +1,7 @@
 const { UserCommand } = require('@eartharoid/dbf');
 const { isStaff } = require('../../lib/users');
 const ExtendedEmbedBuilder = require('../../lib/embed');
+const { footerFor } = require('../../lib/footer');
 const ms = require('ms');
 const {
 	ActionRowBuilder,
@@ -44,10 +45,7 @@ module.exports = class CreateUserCommand extends UserCommand {
 		if (!await isStaff(interaction.guild, interaction.user.id)) {
 			return await interaction.editReply({
 				embeds: [
-					new ExtendedEmbedBuilder({
-						iconURL: interaction.guild.iconURL(),
-						text: settings.footer,
-					})
+					new ExtendedEmbedBuilder(footerFor(interaction.guild, settings))
 						.setColor(settings.errorColour)
 						.setTitle(getMessage('commands.user.create.not_staff.title'))
 						.setDescription(getMessage('commands.user.create.not_staff.description')),
@@ -105,10 +103,7 @@ module.exports = class CreateUserCommand extends UserCommand {
 			await interaction.editReply({
 				components: [],
 				embeds: [
-					new ExtendedEmbedBuilder({
-						iconURL: interaction.guild.iconURL(),
-						text: settings.footer,
-					})
+					new ExtendedEmbedBuilder(footerFor(interaction.guild, settings))
 						.setColor(settings.successColour)
 						.setTitle(getMessage('commands.user.create.sent.title'))
 						.setDescription(getMessage('commands.user.create.sent.description', {
@@ -155,10 +150,7 @@ module.exports = class CreateUserCommand extends UserCommand {
 					await i.update({
 						components: [],
 						embeds: [
-							new ExtendedEmbedBuilder({
-								iconURL: interaction.guild.iconURL(),
-								text: settings.footer,
-							})
+							new ExtendedEmbedBuilder(footerFor(interaction.guild, settings))
 								.setColor(settings.successColour)
 								.setTitle(getMessage('commands.user.create.sent.title'))
 								.setDescription(getMessage('commands.user.create.sent.description', {
@@ -174,10 +166,7 @@ module.exports = class CreateUserCommand extends UserCommand {
 					await interaction.editReply({
 						components: [],
 						embeds: [
-							new ExtendedEmbedBuilder({
-								iconURL: interaction.guild.iconURL(),
-								text: settings.footer,
-							})
+							new ExtendedEmbedBuilder(footerFor(interaction.guild, settings))
 								.setColor(settings.errorColour)
 								.setTitle(getMessage('misc.expired.title'))
 								.setDescription(getMessage('misc.expired.description')),

@@ -3,6 +3,7 @@ const {
 	EmbedBuilder, MessageFlags,
 } = require('discord.js');
 const ExtendedEmbedBuilder = require('../lib/embed');
+const { footerFor } = require('../lib/footer');
 const { logTicketEvent } = require('../lib/logging');
 const { rerenderOpeningMessage } = require('../lib/tickets/opening-message');
 const {
@@ -44,6 +45,8 @@ module.exports = class QuestionsModal extends Modal {
 				guild: {
 					select: {
 						footer: true,
+						footerIcon: true,
+						footerIconVersion: true,
 						locale: true,
 						primaryColour: true,
 						successColour: true,
@@ -133,10 +136,7 @@ module.exports = class QuestionsModal extends Modal {
 
 			await interaction.editReply({
 				embeds: [
-					new ExtendedEmbedBuilder({
-						iconURL: interaction.guild.iconURL(),
-						text: ticket.guild.footer,
-					})
+					new ExtendedEmbedBuilder(footerFor(interaction.guild, ticket.guild))
 						.setColor(ticket.guild.successColour)
 						.setTitle(getMessage('ticket.edited.title'))
 						.setDescription(getMessage('ticket.edited.description')),

@@ -7,6 +7,7 @@ const {
 	TextInputStyle,
 } = require('discord.js');
 const ExtendedEmbedBuilder = require('../lib/embed');
+const { footerFor } = require('../lib/footer');
 
 /**
  * The "Close with Reason" button on a ticket's opening message, shown when the
@@ -38,6 +39,8 @@ module.exports = class CloseReasonButton extends Button {
 				select: {
 					errorColour: true,
 					footer: true,
+					footerIcon: true,
+					footerIconVersion: true,
 					locale: true,
 				},
 				where: { id: interaction.guild.id },
@@ -45,10 +48,7 @@ module.exports = class CloseReasonButton extends Button {
 			const getMessage = client.i18n.getLocale(settings.locale);
 			return await interaction.reply({
 				embeds: [
-					new ExtendedEmbedBuilder({
-						iconURL: interaction.guild.iconURL(),
-						text: settings.footer,
-					})
+					new ExtendedEmbedBuilder(footerFor(interaction.guild, settings))
 						.setColor(settings.errorColour)
 						.setTitle(getMessage('misc.not_ticket.title'))
 						.setDescription(getMessage('misc.not_ticket.description')),

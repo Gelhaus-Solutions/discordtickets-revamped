@@ -5,6 +5,7 @@ const {
 	MessageFlags,
 } = require('discord.js');
 const ExtendedEmbedBuilder = require('../../lib/embed');
+const { footerFor } = require('../../lib/footer');
 const { isStaff } = require('../../lib/users');
 const { resolveCategory } = require('../../lib/settings/inheritance');
 const { buildOverwrites } = require('../../lib/tickets/channels');
@@ -79,10 +80,7 @@ module.exports = class EscalateSlashCommand extends SlashCommand {
 			const getMessage = client.i18n.getLocale(settings.locale);
 			return await interaction.editReply({
 				embeds: [
-					new ExtendedEmbedBuilder({
-						iconURL: interaction.guild.iconURL(),
-						text: settings.footer,
-					})
+					new ExtendedEmbedBuilder(footerFor(interaction.guild, settings))
 						.setColor(settings.errorColour)
 						.setTitle(getMessage('misc.not_ticket.title'))
 						.setDescription(getMessage('misc.not_ticket.description')),
@@ -96,10 +94,7 @@ module.exports = class EscalateSlashCommand extends SlashCommand {
 		if (!(await isStaff(interaction.guild, interaction.user.id))) {
 			return await interaction.editReply({
 				embeds: [
-					new ExtendedEmbedBuilder({
-						iconURL: interaction.guild.iconURL(),
-						text: ticket.guild.footer,
-					})
+					new ExtendedEmbedBuilder(footerFor(interaction.guild, ticket.guild))
 						.setColor(ticket.guild.errorColour)
 						.setTitle(getMessage('commands.slash.escalate.not_staff.title'))
 						.setDescription(getMessage('commands.slash.escalate.not_staff.description')),
@@ -117,10 +112,7 @@ module.exports = class EscalateSlashCommand extends SlashCommand {
 		if (!newCategory) {
 			return await interaction.editReply({
 				embeds: [
-					new ExtendedEmbedBuilder({
-						iconURL: interaction.guild.iconURL(),
-						text: ticket.guild.footer,
-					})
+					new ExtendedEmbedBuilder(footerFor(interaction.guild, ticket.guild))
 						.setColor(ticket.guild.errorColour)
 						.setTitle(getMessage('misc.not_ticket.title'))
 						.setDescription(getMessage('commands.slash.escalate.no_category')),
@@ -137,10 +129,7 @@ module.exports = class EscalateSlashCommand extends SlashCommand {
 			if (discordCategory?.children?.cache.size >= 50) {
 				return await interaction.editReply({
 					embeds: [
-						new ExtendedEmbedBuilder({
-							iconURL: interaction.guild.iconURL(),
-							text: ticket.guild.footer,
-						})
+						new ExtendedEmbedBuilder(footerFor(interaction.guild, ticket.guild))
 							.setColor(ticket.guild.errorColour)
 							.setTitle(getMessage('misc.category_full.title'))
 							.setDescription(getMessage('misc.category_full.description')),

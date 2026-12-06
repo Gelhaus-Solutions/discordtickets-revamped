@@ -6,6 +6,7 @@ const {
 } = require('discord.js');
 const { isStaff } = require('../../lib/users');
 const ExtendedEmbedBuilder = require('../../lib/embed');
+const { footerFor } = require('../../lib/footer');
 const { pools } = require('../../lib/threads');
 
 const { crypto } = pools;
@@ -53,10 +54,7 @@ module.exports = class TicketsSlashCommand extends SlashCommand {
 		if (member.id !== interaction.member.id && !(await isStaff(interaction.guild, interaction.member.id))) {
 			return await interaction.editReply({
 				embeds: [
-					new ExtendedEmbedBuilder({
-						iconURL: interaction.guild.iconURL(),
-						text: settings.footer,
-					})
+					new ExtendedEmbedBuilder(footerFor(interaction.guild, settings))
 						.setColor(settings.errorColour)
 						.setTitle(getMessage('commands.slash.tickets.not_staff.title'))
 						.setDescription(getMessage('commands.slash.tickets.not_staff.description')),
@@ -161,10 +159,7 @@ module.exports = class TicketsSlashCommand extends SlashCommand {
 
 		// TODO: add portal URL to view all (this list is limited to the last 10)
 
-		const embed = new ExtendedEmbedBuilder({
-			iconURL: interaction.guild.iconURL(),
-			text: settings.footer,
-		})
+		const embed = new ExtendedEmbedBuilder(footerFor(interaction.guild, settings))
 			.setColor(settings.primaryColour)
 			.setAuthor({
 				iconURL: member.displayAvatarURL(),

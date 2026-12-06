@@ -1,5 +1,6 @@
 const { Modal } = require('@eartharoid/dbf');
 const ExtendedEmbedBuilder = require('../lib/embed');
+const { footerFor } = require('../lib/footer');
 const { MessageFlags } = require('discord.js');
 const { pools } = require('../lib/threads');
 const { emit } = require('../lib/automations/dispatcher');
@@ -125,10 +126,7 @@ module.exports = class FeedbackModal extends Modal {
 		if (projected.comment) {
 			await interaction.followUp({
 				embeds: [
-					new ExtendedEmbedBuilder({
-						iconURL: interaction.guild.iconURL(),
-						text: ticket.guild.footer,
-					})
+					new ExtendedEmbedBuilder(footerFor(interaction.guild, ticket.guild))
 						.setColor(ticket.guild.primaryColour)
 						.setDescription(getMessage('ticket.feedback')),
 				],

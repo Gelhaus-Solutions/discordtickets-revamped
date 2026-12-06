@@ -3,6 +3,7 @@ const {
 	defaultOpeningLayout,
 	needsStats,
 } = require('../components-v2');
+const { footerText } = require('../footer');
 const { resolveCategory } = require('../settings/inheritance');
 const { formatAnswer } = require('./questions');
 
@@ -64,7 +65,7 @@ function buildOpeningMessage(client, {
 		categories: new Map(),
 		getMessage: client.i18n.getLocale(settings.locale),
 		guild: {
-			footer: settings.footer,
+			footer: footerText(settings.footer, guild),
 			iconURL: guild?.iconURL() ?? null,
 			primaryColour: settings.primaryColour,
 		},

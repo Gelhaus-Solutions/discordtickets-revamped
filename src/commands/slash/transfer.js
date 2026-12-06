@@ -4,6 +4,7 @@ const {
 	EmbedBuilder,
 } = require('discord.js');
 const ExtendedEmbedBuilder = require('../../lib/embed');
+const { footerFor } = require('../../lib/footer');
 const { resolveCategory } = require('../../lib/settings/inheritance');
 const {
 	emojiSettingsFor,
@@ -64,10 +65,7 @@ module.exports = class TransferSlashCommand extends SlashCommand {
 			const getMessage = client.i18n.getLocale(settings.locale);
 			return await interaction.editReply({
 				embeds: [
-					new ExtendedEmbedBuilder({
-						iconURL: interaction.guild.iconURL(),
-						text: settings.footer,
-					})
+					new ExtendedEmbedBuilder(footerFor(interaction.guild, settings))
 						.setColor(settings.errorColour)
 						.setTitle(getMessage('misc.not_ticket.title'))
 						.setDescription(getMessage('misc.not_ticket.description')),

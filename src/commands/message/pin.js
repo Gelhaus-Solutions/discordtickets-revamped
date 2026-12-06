@@ -1,5 +1,6 @@
 const { MessageCommand } = require('@eartharoid/dbf');
 const ExtendedEmbedBuilder = require('../../lib/embed');
+const { footerFor } = require('../../lib/footer');
 const { MessageFlags } = require('discord.js');
 
 module.exports = class PinMessageCommand extends MessageCommand {
@@ -33,10 +34,7 @@ module.exports = class PinMessageCommand extends MessageCommand {
 			const getMessage = client.i18n.getLocale(settings.locale);
 			return await interaction.editReply({
 				embeds: [
-					new ExtendedEmbedBuilder({
-						iconURL: interaction.guild.iconURL(),
-						text: settings.footer,
-					})
+					new ExtendedEmbedBuilder(footerFor(interaction.guild, settings))
 						.setColor(settings.errorColour)
 						.setTitle(getMessage('commands.message.pin.not_ticket.title'))
 						.setDescription(getMessage('commands.message.pin.not_ticket.description')),
@@ -49,10 +47,7 @@ module.exports = class PinMessageCommand extends MessageCommand {
 		if (!interaction.targetMessage.pinnable) {
 			return await interaction.editReply({
 				embeds: [
-					new ExtendedEmbedBuilder({
-						iconURL: interaction.guild.iconURL(),
-						text: ticket.guild.footer,
-					})
+					new ExtendedEmbedBuilder(footerFor(interaction.guild, ticket.guild))
 						.setColor(ticket.guild.errorColour)
 						.setTitle(getMessage('commands.message.pin.not_pinnable.title'))
 						.setDescription(getMessage('commands.message.pin.not_pinnable.description')),
@@ -63,10 +58,7 @@ module.exports = class PinMessageCommand extends MessageCommand {
 		await interaction.targetMessage.pin();
 		return await interaction.editReply({
 			embeds: [
-				new ExtendedEmbedBuilder({
-					iconURL: interaction.guild.iconURL(),
-					text: ticket.guild.footer,
-				})
+				new ExtendedEmbedBuilder(footerFor(interaction.guild, ticket.guild))
 					.setColor(ticket.guild.successColour)
 					.setTitle(getMessage('commands.message.pin.pinned.title'))
 					.setDescription(getMessage('commands.message.pin.pinned.description')),

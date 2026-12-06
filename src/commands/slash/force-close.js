@@ -8,6 +8,10 @@ const {
 	MessageFlags,
 } = require('discord.js');
 const ExtendedEmbedBuilder = require('../../lib/embed');
+const {
+	footerFor,
+	footerIconURL,
+} = require('../../lib/footer');
 const { isStaff } = require('../../lib/users');
 const ms = require('ms');
 const temporal = require('../../lib/temporal');
@@ -75,10 +79,7 @@ module.exports = class ForceCloseSlashCommand extends SlashCommand {
 		if (!(await isStaff(interaction.guild, interaction.user.id))) { // if user is not staff
 			return await interaction.editReply({
 				embeds: [
-					new ExtendedEmbedBuilder({
-						iconURL: interaction.guild.iconURL(),
-						text: settings.footer,
-					})
+					new ExtendedEmbedBuilder(footerFor(interaction.guild, settings))
 						.setColor(settings.errorColour)
 						.setTitle(getMessage('commands.slash.force-close.not_staff.title'))
 						.setDescription(getMessage('commands.slash.force-close.not_staff.description')),
@@ -98,10 +99,7 @@ module.exports = class ForceCloseSlashCommand extends SlashCommand {
 			if (!ticket) {
 				return await interaction.editReply({
 					embeds: [
-						new ExtendedEmbedBuilder({
-							iconURL: interaction.guild.iconURL(),
-							text: settings.footer,
-						})
+						new ExtendedEmbedBuilder(footerFor(interaction.guild, settings))
 							.setColor(settings.errorColour)
 							.setTitle(getMessage('misc.invalid_ticket.title'))
 							.setDescription(getMessage('misc.invalid_ticket.description')),
@@ -111,10 +109,7 @@ module.exports = class ForceCloseSlashCommand extends SlashCommand {
 
 			await interaction.editReply({
 				embeds: [
-					new ExtendedEmbedBuilder({
-						iconURL: interaction.guild.iconURL(),
-						text: settings.footer,
-					})
+					new ExtendedEmbedBuilder(footerFor(interaction.guild, settings))
 						.setColor(settings.successColour)
 						.setTitle(getMessage('commands.slash.force-close.closed_one.title'))
 						.setDescription(getMessage('commands.slash.force-close.closed_one.description', { ticket: ticket.id })),
@@ -138,10 +133,7 @@ module.exports = class ForceCloseSlashCommand extends SlashCommand {
 			if (!time) {
 				return await interaction.editReply({
 					embeds: [
-						new ExtendedEmbedBuilder({
-							iconURL: interaction.guild.iconURL(),
-							text: settings.footer,
-						})
+						new ExtendedEmbedBuilder(footerFor(interaction.guild, settings))
 							.setColor(settings.errorColour)
 							.setTitle(getMessage('commands.slash.close.invalid_time.title'))
 							.setDescription(getMessage('commands.slash.close.invalid_time.description', { input: interaction.options.getString('time', false) })),
@@ -162,10 +154,7 @@ module.exports = class ForceCloseSlashCommand extends SlashCommand {
 			if (tickets.length === 0) {
 				return await interaction.editReply({
 					embeds: [
-						new ExtendedEmbedBuilder({
-							iconURL: interaction.guild.iconURL(),
-							text: settings.footer,
-						})
+						new ExtendedEmbedBuilder(footerFor(interaction.guild, settings))
 							.setColor(settings.errorColour)
 							.setTitle(getMessage('commands.slash.force-close.no_tickets.title'))
 							.setDescription(getMessage('commands.slash.force-close.no_tickets.description', { time: ms(time, { long: true }) })),
@@ -198,7 +187,7 @@ module.exports = class ForceCloseSlashCommand extends SlashCommand {
 				],
 				embeds: [
 					new ExtendedEmbedBuilder({
-						iconURL: interaction.guild.iconURL(),
+						iconURL: footerIconURL(interaction.guild, settings),
 						text: getMessage('misc.expires_in', { time: ms(collectorTime, { long: true }) }),
 					})
 						.setColor(settings.primaryColour)
@@ -221,10 +210,7 @@ module.exports = class ForceCloseSlashCommand extends SlashCommand {
 						await i.reply({
 							components: [],
 							embeds: [
-								new ExtendedEmbedBuilder({
-									iconURL: interaction.guild.iconURL(),
-									text: settings.footer,
-								})
+								new ExtendedEmbedBuilder(footerFor(interaction.guild, settings))
 									.setColor(settings.successColour)
 									.setTitle(getMessage('commands.slash.force-close.confirmed_multiple.title', tickets.length, tickets.length))
 									.setDescription(getMessage('commands.slash.force-close.confirmed_multiple.description')),
@@ -250,10 +236,7 @@ module.exports = class ForceCloseSlashCommand extends SlashCommand {
 					await interaction.reply({
 						components: [],
 						embeds: [
-							new ExtendedEmbedBuilder({
-								iconURL: interaction.guild.iconURL(),
-								text: settings.footer,
-							})
+							new ExtendedEmbedBuilder(footerFor(interaction.guild, settings))
 								.setColor(settings.errorColour)
 								.setTitle(getMessage('misc.expired.title'))
 								.setDescription(getMessage('misc.expired.description', { time: ms(time, { long: true }) })),
@@ -272,10 +255,7 @@ module.exports = class ForceCloseSlashCommand extends SlashCommand {
 			if (!ticket) {
 				return await interaction.editReply({
 					embeds: [
-						new ExtendedEmbedBuilder({
-							iconURL: interaction.guild.iconURL(),
-							text: settings.footer,
-						})
+						new ExtendedEmbedBuilder(footerFor(interaction.guild, settings))
 							.setColor(settings.errorColour)
 							.setTitle(getMessage('misc.not_ticket.title'))
 							.setDescription(getMessage('misc.not_ticket.description')),
@@ -285,10 +265,7 @@ module.exports = class ForceCloseSlashCommand extends SlashCommand {
 
 			await interaction.editReply({
 				embeds: [
-					new ExtendedEmbedBuilder({
-						iconURL: interaction.guild.iconURL(),
-						text: settings.footer,
-					})
+					new ExtendedEmbedBuilder(footerFor(interaction.guild, settings))
 						.setColor(settings.successColour)
 						.setTitle(getMessage('commands.slash.force-close.closed_one.title'))
 						.setDescription(getMessage('commands.slash.force-close.closed_one.description', { ticket: ticket.id })),

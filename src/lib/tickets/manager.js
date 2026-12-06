@@ -64,6 +64,7 @@ const {
 } = require('./questions');
 const ms = require('ms');
 const ExtendedEmbedBuilder = require('../embed');
+const { footerFor } = require('../footer');
 const { logTicketEvent } = require('../logging');
 const { recordTicket } = require('../metrics');
 const { purgeExpiredTranscripts } = require('./retention');
@@ -337,10 +338,7 @@ module.exports = class TicketManager {
 			const getMessage = this.client.i18n.getLocale(settings.locale);
 			return await interaction.reply({
 				embeds: [
-					new ExtendedEmbedBuilder({
-						iconURL: interaction.guild?.iconURL(),
-						text: settings.footer,
-					})
+					new ExtendedEmbedBuilder(footerFor(interaction.guild, settings))
 						.setColor(settings.errorColour)
 						.setTitle(getMessage('misc.unknown_category.title'))
 						.setDescription(getMessage('misc.unknown_category.description')),
@@ -364,10 +362,7 @@ module.exports = class TicketManager {
 		if (rl) {
 			return await interaction.reply({
 				embeds: [
-					new ExtendedEmbedBuilder({
-						iconURL: guild.iconURL(),
-						text: category.guild.footer,
-					})
+					new ExtendedEmbedBuilder(footerFor(guild, category.guild))
 						.setColor(category.guild.errorColour)
 						.setTitle(getMessage('misc.ratelimited.title'))
 						.setDescription(getMessage('misc.ratelimited.description')),
@@ -380,10 +375,7 @@ module.exports = class TicketManager {
 
 		const sendError = name => interaction.reply({
 			embeds: [
-				new ExtendedEmbedBuilder({
-					iconURL: guild.iconURL(),
-					text: category.guild.footer,
-				})
+				new ExtendedEmbedBuilder(footerFor(guild, category.guild))
 					.setColor(category.guild.errorColour)
 					.setTitle(getMessage(`misc.${name}.title`))
 					.setDescription(getMessage(`misc.${name}.description`)),
@@ -472,10 +464,7 @@ module.exports = class TicketManager {
 		if (!staff && memberCount >= category.memberLimit) {
 			return await interaction.reply({
 				embeds: [
-					new ExtendedEmbedBuilder({
-						iconURL: guild.iconURL(),
-						text: category.guild.footer,
-					})
+					new ExtendedEmbedBuilder(footerFor(guild, category.guild))
 						.setColor(category.guild.errorColour)
 						.setTitle(getMessage('misc.member_limit.title', memberCount, memberCount))
 						.setDescription(getMessage('misc.member_limit.description', memberCount)),
@@ -488,10 +477,7 @@ module.exports = class TicketManager {
 		if (cooldown) {
 			return await interaction.reply({
 				embeds: [
-					new ExtendedEmbedBuilder({
-						iconURL: guild.iconURL(),
-						text: category.guild.footer,
-					})
+					new ExtendedEmbedBuilder(footerFor(guild, category.guild))
 						.setColor(category.guild.errorColour)
 						.setTitle(getMessage('misc.cooldown.title'))
 						.setDescription(getMessage('misc.cooldown.description', { time: ms(cooldown - Date.now()) })),
@@ -688,10 +674,7 @@ module.exports = class TicketManager {
 		 */
 		const creationFailed = reason => interaction.editReply({
 			embeds: [
-				new ExtendedEmbedBuilder({
-					iconURL: guild.iconURL(),
-					text: category.guild.footer,
-				})
+				new ExtendedEmbedBuilder(footerFor(guild, category.guild))
 					.setColor(category.guild.errorColour)
 					.setTitle(getMessage('misc.error.title'))
 					.setDescription(CREATION_ERRORS[reason] ?? CREATION_ERRORS.create_failed),
@@ -876,10 +859,7 @@ module.exports = class TicketManager {
 										timestamp: `<t:${Math.ceil(message.createdTimestamp / 1000)}:R>`,
 										url: message.url,
 									})),
-							new ExtendedEmbedBuilder({
-								iconURL: guild.iconURL(),
-								text: category.guild.footer,
-							})
+							new ExtendedEmbedBuilder(footerFor(guild, category.guild))
 								.setColor(category.guild.primaryColour)
 								.setAuthor({
 									iconURL: message.member?.displayAvatarURL(),
@@ -897,10 +877,7 @@ module.exports = class TicketManager {
 			if (!ticket) {
 				referencesTicketId = null;
 			} else {
-				const embed = new ExtendedEmbedBuilder({
-					iconURL: guild.iconURL(),
-					text: category.guild.footer,
-				})
+				const embed = new ExtendedEmbedBuilder(footerFor(guild, category.guild))
 					.setColor(category.guild.primaryColour)
 					.setTitle(getMessage('ticket.references_ticket.title'))
 					.setDescription(getMessage('ticket.references_ticket.description'))
@@ -980,10 +957,7 @@ module.exports = class TicketManager {
 		await interaction.editReply({
 			components: [],
 			embeds: [
-				new ExtendedEmbedBuilder({
-					iconURL: guild.iconURL(),
-					text: category.guild.footer,
-				})
+				new ExtendedEmbedBuilder(footerFor(guild, category.guild))
 					.setColor(category.guild.successColour)
 					.setTitle(getMessage('ticket.created.title'))
 					.setDescription(getMessage('ticket.created.description', { channel: channel.toString() })),
@@ -1215,10 +1189,7 @@ module.exports = class TicketManager {
 		if (!(await isStaff(interaction.guild, interaction.user.id))) { // if user is not staff
 			return await interaction.reply({
 				embeds: [
-					new ExtendedEmbedBuilder({
-						iconURL: interaction.guild.iconURL(),
-						text: ticket.guild.footer,
-					})
+					new ExtendedEmbedBuilder(footerFor(interaction.guild, ticket.guild))
 						.setColor(ticket.guild.errorColour)
 						.setTitle(getMessage('commands.slash.claim.not_staff.title'))
 						.setDescription(getMessage('commands.slash.claim.not_staff.description')),
@@ -1307,10 +1278,7 @@ module.exports = class TicketManager {
 		if (!(await isStaff(interaction.guild, interaction.user.id))) { // if user is not staff
 			return await interaction.reply({
 				embeds: [
-					new ExtendedEmbedBuilder({
-						iconURL: interaction.guild.iconURL(),
-						text: ticket.guild.footer,
-					})
+					new ExtendedEmbedBuilder(footerFor(interaction.guild, ticket.guild))
 						.setColor(ticket.guild.errorColour)
 						.setTitle(getMessage('commands.slash.claim.not_staff.title'))
 						.setDescription(getMessage('commands.slash.claim.not_staff.description')),
@@ -1417,25 +1385,21 @@ module.exports = class TicketManager {
 		const ticket = await this.getTicket(interaction.channel.id);
 		if (!ticket) {
 			await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-			const {
-				errorColour,
-				footer,
-				locale,
-			} = await this.client.prisma.guild.findUnique({
+			const settings = await this.client.prisma.guild.findUnique({
 				select: {
 					errorColour: true,
+					footer: true,
+					footerIcon: true,
+					footerIconVersion: true,
 					locale: true,
 				},
 				where: { id: interaction.guild.id },
 			});
-			const getMessage = this.client.i18n.getLocale(locale);
+			const getMessage = this.client.i18n.getLocale(settings.locale);
 			return await interaction.editReply({
 				embeds: [
-					new ExtendedEmbedBuilder({
-						iconURL: interaction.guild.iconURL(),
-						text: footer,
-					})
-						.setColor(errorColour)
+					new ExtendedEmbedBuilder(footerFor(interaction.guild, settings))
+						.setColor(settings.errorColour)
 						.setTitle(getMessage('misc.not_ticket.title'))
 						.setDescription(getMessage('misc.not_ticket.description')),
 				],
@@ -1565,10 +1529,7 @@ module.exports = class TicketManager {
 					),
 			],
 			embeds: [
-				new ExtendedEmbedBuilder({
-					iconURL: interaction.guild.iconURL(),
-					text: ticket.guild.footer,
-				})
+				new ExtendedEmbedBuilder(footerFor(interaction.guild, ticket.guild))
 					.setColor(ticket.guild.primaryColour)
 					.setTitle(getMessage('ticket.close.confirm.title'))
 					.setDescription(
@@ -1718,10 +1679,7 @@ module.exports = class TicketManager {
 
 		await interaction.editReply({
 			embeds: [
-				new ExtendedEmbedBuilder({
-					iconURL: interaction.guild.iconURL(),
-					text: ticket.guild.footer,
-				})
+				new ExtendedEmbedBuilder(footerFor(interaction.guild, ticket.guild))
 					.setColor(ticket.guild.successColour)
 					.setTitle(getMessage('ticket.close.closed.title'))
 					.setDescription(getMessage('ticket.close.closed.description')),
@@ -1781,10 +1739,7 @@ module.exports = class TicketManager {
 			],
 			content: ping,
 			embeds: [
-				new ExtendedEmbedBuilder({
-					iconURL: channel.guild.iconURL(),
-					text: guild.footer,
-				})
+				new ExtendedEmbedBuilder(footerFor(channel.guild, guild))
 					.setColor(guild.primaryColour)
 					.setTitle(getMessage('ticket.inactive.title'))
 					.setDescription(getMessage('ticket.inactive.description', {
@@ -1866,10 +1821,7 @@ module.exports = class TicketManager {
 					),
 			],
 			embeds: [
-				new ExtendedEmbedBuilder({
-					iconURL: channel.guild.iconURL(),
-					text: ticket.guild.footer,
-				})
+				new ExtendedEmbedBuilder(footerFor(channel.guild, ticket.guild))
 					.setColor(ticket.guild.primaryColour)
 					.setTitle(getMessage('ticket.reopen.closed.title'))
 					.setDescription(getMessage('ticket.reopen.closed.description', { timestamp: Math.floor(closeAtEpoch / 1000) })),
@@ -1970,6 +1922,8 @@ module.exports = class TicketManager {
 		if (!settings) throw new Error(`Guild ${guildId} does not exist in the database`);
 
 		delete settings.id;
+		// The image itself stays behind, so the version that points at it must too.
+		delete settings.footerIconVersion;
 		settings.categories = settings.categories.map(c => {
 			delete c.guildId;
 			return c;
@@ -2166,7 +2120,7 @@ module.exports = class TicketManager {
 		// answers and message history — to the importing guild. Every payload is
 		// rebuilt from an explicit column list instead, and an unrecognised key
 		// aborts the import rather than being dropped silently.
-		const guildData = pick(settings, GUILD_FIELDS, 'guild setting', ['categories', 'createdAt', 'id', 'tags']);
+		const guildData = pick(settings, GUILD_FIELDS, 'guild setting', ['categories', 'createdAt', 'footerIconVersion', 'id', 'tags']);
 		const tagData = (settings.tags ?? []).map(tag => pick(tag, TAG_FIELDS, 'tag', ['createdAt', 'guildId', 'id']));
 
 		// Read before the delete below cascades these rows away, so the stored
@@ -2562,10 +2516,7 @@ module.exports = class TicketManager {
 					try {
 						await channel.send({
 							embeds: [
-								new ExtendedEmbedBuilder({
-									iconURL: guild.iconURL(),
-									text: ticket.guild.footer,
-								})
+								new ExtendedEmbedBuilder(footerFor(guild, ticket.guild))
 									.setColor(ticket.guild.primaryColour)
 									.setTitle('📦 Ticket Archived')
 									.setDescription('This ticket has been closed and archived.'),
@@ -2730,10 +2681,7 @@ module.exports = class TicketManager {
 			},
 		};
 
-		const dmEmbed = new ExtendedEmbedBuilder({
-			iconURL: guild.iconURL(),
-			text: ticket.guild.footer,
-		})
+		const dmEmbed = new ExtendedEmbedBuilder(footerFor(guild, ticket.guild))
 			.setColor(ticket.guild.primaryColour)
 			.setTitle(getMessage('dm.closed.title'));
 

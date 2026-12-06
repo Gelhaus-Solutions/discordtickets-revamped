@@ -3,6 +3,7 @@ const {
 	ApplicationCommandOptionType, MessageFlags,
 } = require('discord.js');
 const ExtendedEmbedBuilder = require('../../lib/embed');
+const { footerFor } = require('../../lib/footer');
 const { isStaff } = require('../../lib/users');
 const { removeTicketMember } = require('../../lib/tickets/mutations');
 
@@ -56,10 +57,7 @@ module.exports = class RemoveSlashCommand extends SlashCommand {
 			const getMessage = client.i18n.getLocale(settings.locale);
 			return await interaction.editReply({
 				embeds: [
-					new ExtendedEmbedBuilder({
-						iconURL: interaction.guild.iconURL(),
-						text: settings.footer,
-					})
+					new ExtendedEmbedBuilder(footerFor(interaction.guild, settings))
 						.setColor(settings.errorColour)
 						.setTitle(getMessage('misc.invalid_ticket.title'))
 						.setDescription(getMessage('misc.invalid_ticket.description')),
@@ -76,10 +74,7 @@ module.exports = class RemoveSlashCommand extends SlashCommand {
 		) {
 			return await interaction.editReply({
 				embeds: [
-					new ExtendedEmbedBuilder({
-						iconURL: interaction.guild.iconURL(),
-						text: ticket.guild.footer,
-					})
+					new ExtendedEmbedBuilder(footerFor(interaction.guild, ticket.guild))
 						.setColor(ticket.guild.errorColour)
 						.setTitle(getMessage('commands.slash.remove.not_staff.title'))
 						.setDescription(getMessage('commands.slash.remove.not_staff.description')),
@@ -122,10 +117,7 @@ module.exports = class RemoveSlashCommand extends SlashCommand {
 
 		await interaction.editReply({
 			embeds: [
-				new ExtendedEmbedBuilder({
-					iconURL: interaction.guild.iconURL(),
-					text: ticket.guild.footer,
-				})
+				new ExtendedEmbedBuilder(footerFor(interaction.guild, ticket.guild))
 					.setColor(ticket.guild.successColour)
 					.setTitle(getMessage('commands.slash.remove.success.title'))
 					.setDescription(getMessage('commands.slash.remove.success.description', {

@@ -1,6 +1,7 @@
 const { SlashCommand } = require('@eartharoid/dbf');
 const { ApplicationCommandOptionType } = require('discord.js');
 const ExtendedEmbedBuilder = require('../../lib/embed');
+const { footerFor } = require('../../lib/footer');
 const { isStaff } = require('../../lib/users');
 const {
 	getEmoji,
@@ -65,10 +66,7 @@ module.exports = class PrioritySlashCommand extends SlashCommand {
 		if (!ticket) {
 			return await interaction.editReply({
 				embeds: [
-					new ExtendedEmbedBuilder({
-						iconURL: interaction.guild.iconURL(),
-						text: settings.footer,
-					})
+					new ExtendedEmbedBuilder(footerFor(interaction.guild, settings))
 						.setColor(settings.errorColour)
 						.setTitle(getMessage('misc.not_ticket.title'))
 						.setDescription(getMessage('misc.not_ticket.description')),
@@ -82,10 +80,7 @@ module.exports = class PrioritySlashCommand extends SlashCommand {
 			// it threw a TypeError for every non-staff invocation.
 			return await interaction.editReply({
 				embeds: [
-					new ExtendedEmbedBuilder({
-						iconURL: interaction.guild.iconURL(),
-						text: settings.footer,
-					})
+					new ExtendedEmbedBuilder(footerFor(interaction.guild, settings))
 						.setColor(settings.errorColour)
 						.setTitle(getMessage('commands.slash.move.not_staff.title'))
 						.setDescription(getMessage('commands.slash.move.not_staff.description')),
@@ -105,10 +100,7 @@ module.exports = class PrioritySlashCommand extends SlashCommand {
 
 		return await interaction.editReply({
 			embeds: [
-				new ExtendedEmbedBuilder({
-					iconURL: interaction.guild.iconURL(),
-					text: settings.footer,
-				})
+				new ExtendedEmbedBuilder(footerFor(interaction.guild, settings))
 					.setColor(settings.successColour)
 					.setTitle(getMessage('commands.slash.priority.success.title'))
 					.setDescription(getMessage('commands.slash.priority.success.description', { priority })),

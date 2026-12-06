@@ -9,6 +9,7 @@ const { dataPath } = require('../../lib/paths');
 const Mustache = require('mustache');
 const { AttachmentBuilder } = require('discord.js');
 const ExtendedEmbedBuilder = require('../../lib/embed');
+const { footerFor } = require('../../lib/footer');
 const { resolveCategory } = require('../../lib/settings/inheritance');
 const { formatAnswer } = require('../../lib/tickets/questions');
 const { pools } = require('../../lib/threads');
@@ -180,10 +181,7 @@ module.exports = class TranscriptSlashCommand extends SlashCommand {
 		// outside the guild, so both branches below have to source the locale and
 		// icon from the ticket's guild rather than the interaction's.
 		const getMessage = client.i18n.getLocale(ticket.guild.locale);
-		const errorEmbed = key => new ExtendedEmbedBuilder({
-			iconURL: client.guilds.cache.get(ticket.guildId)?.iconURL(),
-			text: ticket.guild.footer,
-		})
+		const errorEmbed = key => new ExtendedEmbedBuilder(footerFor(client.guilds.cache.get(ticket.guildId), ticket.guild))
 			.setColor(ticket.guild.errorColour)
 			.setTitle(getMessage(`commands.slash.transcript.${key}.title`))
 			.setDescription(getMessage(`commands.slash.transcript.${key}.description`));

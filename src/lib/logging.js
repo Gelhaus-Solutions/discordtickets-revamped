@@ -3,6 +3,7 @@ const {
 	EmbedBuilder,
 } = require('discord.js');
 const { diff: getDiff } = require('object-diffy');
+const { footerText } = require('./footer');
 const ShortUniqueId = require('short-unique-id');
 
 const uid = new ShortUniqueId();
@@ -296,7 +297,8 @@ async function logAutomationEvent(client, {
 			.setDescription(String(content).slice(0, 4000))
 			.setTimestamp()
 			.setTitle('⚙️ Automation');
-		if (settings.footer) embed.setFooter({ text: settings.footer });
+		const footer = footerText(settings.footer, client.guilds.cache.get(guildId));
+		if (footer) embed.setFooter({ text: footer });
 		// Whoever set the automation off, when there was one — a scheduled
 		// automation has nobody to name.
 		if (userId) {

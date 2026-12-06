@@ -1,6 +1,7 @@
 const { SlashCommand } = require('@eartharoid/dbf');
 const { isStaff } = require('../../lib/users');
 const ExtendedEmbedBuilder = require('../../lib/embed');
+const { footerFor } = require('../../lib/footer');
 const { version } = require('../../../package.json');
 const { MessageFlags } = require('discord.js');
 
@@ -64,10 +65,7 @@ module.exports = class ClaimSlashCommand extends SlashCommand {
 
 		interaction.editReply({
 			embeds: [
-				new ExtendedEmbedBuilder({
-					iconURL: interaction.guild.iconURL(),
-					text: settings.footer,
-				})
+				new ExtendedEmbedBuilder(footerFor(interaction.guild, settings))
 					.setColor(settings.primaryColour)
 					.setTitle(getMessage('commands.slash.help.title'))
 					.setDescription(staff

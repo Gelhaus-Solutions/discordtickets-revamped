@@ -1,5 +1,6 @@
 const { Button } = require('@eartharoid/dbf');
 const ExtendedEmbedBuilder = require('../lib/embed');
+const { footerFor } = require('../lib/footer');
 const { isStaff } = require('../lib/users');
 const { MessageFlags } = require('discord.js');
 const temporal = require('../lib/temporal');
@@ -62,10 +63,7 @@ module.exports = class ReopenButton extends Button {
 		await interaction.update({
 			components: [],
 			embeds: [
-				new ExtendedEmbedBuilder({
-					iconURL: interaction.guild.iconURL(),
-					text: ticket.guild.footer,
-				})
+				new ExtendedEmbedBuilder(footerFor(interaction.guild, ticket.guild))
 					.setColor(ticket.guild.successColour)
 					.setTitle(getMessage('ticket.reopen.reopened.title'))
 					.setDescription(getMessage('ticket.reopen.reopened.description', { user: interaction.user.toString() })),
