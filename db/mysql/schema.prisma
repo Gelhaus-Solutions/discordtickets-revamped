@@ -138,6 +138,30 @@ model AutomationRun {
 //
 // An *empty* value is not an absence. `[]` means "ping nobody", `0` means "slow
 // mode off". Both are choices, both stop the chain, and only NULL inherits.
+// One row per block, never edited in place: removing someone sets `removedAt`,
+// so the table is also the history of who was blocked, why, and by whom.
+// `targetType` is NULL on the rows copied from the old `guilds.blocklist` array,
+// which never said whether an ID was a member or a role; the check matches on
+// the ID alone, so it does not need to know.
+model BlocklistEntry {
+    // NULL on migrated rows: they predate the audit trail.
+    addedById   String?              @db.VarChar(19)
+    createdAt   DateTime             @default(now())
+    expiresAt   DateTime?
+    guild       Guild                @relation(fields: [guildId], references: [id], onDelete: Cascade)
+    guildId     String               @db.VarChar(19)
+    id          Int                  @id @default(autoincrement())
+    // Encrypted at rest, like every free-text field staff or members write.
+    reason      String?              @db.Text
+    removedAt   DateTime?
+    removedById String?              @db.VarChar(19)
+    targetId    String               @db.VarChar(19)
+    targetType  BlocklistTargetType?
+
+    @@index([guildId, targetId])
+    @@map("blocklistEntries")
+}
+
 model Category {
     autoAssign       Boolean      @default(false)
     backupCategory   Category?    @relation(name: "CategoryBackup", fields: [backupCategoryId], references: [id], onDelete: SetNull)
@@ -147,7 +171,7 @@ model Category {
     // the feature is off — the ticket keeps showing its claimed/unclaimed emoji.
     awaitingStaffEmoji String?
     // Roles that prevent a member using this category. Checked before
-    // `requiredRoles` and not bypassed by staff, matching `Guild.blocklist`.
+    // `requiredRoles` and not bypassed by staff, matching the guild blocklist.
     // Inheritable.
     blockedRoles     Json?
     channelMode      ChannelMode @default(CHANNEL)
@@ -222,6 +246,12 @@ model Category {
     // default, which is what every existing category does today.
     staffChannelPing Boolean     @default(false)
     threadChannelId  String?     @db.VarChar(19)
+    // The named team that handles this category. Its roles count as staff here
+    // in addition to `staffRoles`; see `src/lib/teams.js`. Not inheritable and
+    // not a guild default: a team is a choice made per category, and NULL is
+    // simply "no team".
+    team             Team?       @relation(fields: [teamId], references: [id], onDelete: SetNull)
+    teamId           Int?
     tickets          Ticket[]
     totalLimit       Int?        // inheritable
 
@@ -289,11 +319,11 @@ model FeedbackAnswer {
 // identically-named column on `Category`. All are nullable with no @default:
 // NULL here means "not set, use the built-in".
 //
-// `blockedRoles` and `blocklist` are different things and are easy to confuse.
+// `blockedRoles` and the blocklist are different things and are easy to confuse.
 // `blockedRoles` is the server-wide default for a category's role deny list, and
-// a category can override it. `blocklist` is a guild-wide list of users and
-// roles that may not open tickets at all; it has never been a category setting
-// and does not inherit.
+// a category can override it. The blocklist (`blocklistEntries`) is a guild-wide
+// list of users and roles that may not open tickets at all; it has never been a
+// category setting and does not inherit.
 model Guild {
     autoClose         Int          @default(43200000)
     autoTag           Json         @default("[]")
@@ -301,7 +331,7 @@ model Guild {
     archive           Boolean      @default(true)
     awaitingStaffEmoji String?     // category default
     blockedRoles      Json?        // category default
-    blocklist         Json         @default("[]")
+    blocklistEntries  BlocklistEntry[]
     botAvatar         String?      @db.LongText
     botBanner         String?      @db.LongText
     botBio            String?      @db.LongText
@@ -325,6 +355,7 @@ model Guild {
     locale            String       @default("en-GB")
     logChannel        String?      @db.VarChar(19)
     memberLimit       Int?         // category default
+    notes             Note[]
     panels            Panel[]
     pingRoles         Json?        // category default
     priorityEmojis    Json?        // category default
@@ -337,12 +368,36 @@ model Guild {
     staleAfter        Int?
     successColour     String       @default("Green")
     tags              Tag[]
+    teams             Team[]
     tickets           Ticket[]
     totalLimit        Int?         // category default
     unclaimedEmoji    String?      // category default
     workingHours      Json         @default("[\"UTC\", [\"00:00\",\"23:59\"], [\"00:00\",\"23:59\"], [\"00:00\",\"23:59\"], [\"00:00\",\"23:59\"], [\"00:00\",\"23:59\"], [\"00:00\",\"23:59\"], [\"00:00\",\"23:59\"]]")
 
     @@map("guilds")
+}
+
+// A staff note. Exactly one of `userId` (a member, across all their tickets)
+// and `ticketId` (this ticket only) is set; `src/lib/notes.js` enforces it.
+// `userId` is not a relation to `User`: that table only holds people who have
+// opened or claimed a ticket, and a note may be about someone who has not.
+// `authorId` is plain for the same reason, and because staff leave.
+model Note {
+    authorId  String   @db.VarChar(19)
+    // Encrypted at rest.
+    content   String   @db.Text
+    createdAt DateTime @default(now())
+    guild     Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+    guildId   String   @db.VarChar(19)
+    id        Int      @id @default(autoincrement())
+    ticket    Ticket?  @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+    ticketId  String?  @db.VarChar(19)
+    updatedAt DateTime @updatedAt
+    userId    String?  @db.VarChar(19)
+
+    @@index([guildId, userId])
+    @@index([ticketId])
+    @@map("notes")
 }
 
 model Panel {
@@ -422,6 +477,22 @@ model Tag {
     @@map("tags")
 }
 
+// A named group of staff roles. A category that references a team counts the
+// team's roles as staff in addition to its own `staffRoles`.
+model Team {
+    categories  Category[]
+    createdAt   DateTime   @default(now())
+    description String?
+    guild       Guild      @relation(fields: [guildId], references: [id], onDelete: Cascade)
+    guildId     String     @db.VarChar(19)
+    id          Int        @id @default(autoincrement())
+    name        String
+    roleIds     Json
+
+    @@unique([guildId, name])
+    @@map("teams")
+}
+
 model Ticket {
     archivedChannels    ArchivedChannel[]
     archivedMessages    ArchivedMessage[]
@@ -463,6 +534,7 @@ model Ticket {
     id                  String            @id @db.VarChar(19)
     lastMessageAt       DateTime?
     messageCount        Int?
+    notes               Note[]
     number              Int
     open                Boolean           @default(true)
     openingMessageId    String            @db.VarChar(19)
@@ -507,6 +579,11 @@ enum AutomationRunStatus {
     SKIPPED
     // The automation was edited, disabled or deleted while the run was parked.
     CANCELLED
+}
+
+enum BlocklistTargetType {
+    ROLE
+    USER
 }
 
 enum ChannelMode {
