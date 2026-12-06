@@ -20,6 +20,9 @@ repeating it.
 | [Ticket priorities](#priorities-and-channel-name-emoji) | High / medium / low, shown in the channel name | Partial |
 | [Channel-name emoji](#priorities-and-channel-name-emoji) | Configurable per state and priority, per category | — |
 | [Waiting-on-staff status](#waiting-on-staff) | Tracks whether a ticket is waiting on staff or on its author | — |
+| [Staff notes](#staff-notes) | Notes on a member or on one ticket, only staff can see them | None |
+| [Blocklist](#blocklist) | Who is blocked, why, by whom and until when, with history | Bare list |
+| [Teams](#teams) | Named groups of staff roles that categories reference | None |
 | [Automations](#automations) | A visual rule builder: 15 triggers, 13 actions, conditions, cron | — |
 | [Panels](#panels-and-the-block-editor) | Multiple ticket panels per server, edited visually | Partial |
 | [Block editor](#panels-and-the-block-editor) | Compose Discord Components V2 messages without JSON | — |
@@ -87,6 +90,26 @@ A ticket records whether it is waiting on staff or on its author, flipped by
 whoever sent the last message. It drives the staff queue and, optionally, an
 emoji in the channel name — debounced, because Discord allows two channel
 renames per ten minutes.
+
+### Staff notes
+
+`/note` adds, lists, edits and deletes notes. A note on a member follows them
+across every ticket; a note on a ticket stays with it. Opening a ticket's notes
+shows both. Notes are encrypted at rest and only ever shown to staff. Authors
+change their own notes, and members with Manage Server change any.
+
+### Blocklist
+
+`/blocklist` blocks a member or a role from opening tickets, with a reason and an
+optional duration such as `7d`. Each entry records who added it and when. Lifting
+a block keeps the entry, so the list also shows who was blocked, why, and who
+lifted it. The old array is migrated: every ID stays blocked.
+
+### Teams
+
+A team is a named set of roles. A category that has a team counts the team's
+roles as staff in addition to its own staff roles, so giving a category a team
+never removes anyone's access. The analytics report adds a breakdown per team.
 
 ## Automations
 
@@ -174,7 +197,7 @@ deliberately and never changed.
 A server's configuration and tickets can be exported to an archive and imported
 into another instance. Both run as durable jobs, so a large export survives a
 restart, and the importer validates against an explicit allow-list rather than
-trusting the archive.
+trusting the archive. Notes, blocklist entries and teams are part of the archive.
 
 ## Infrastructure
 
