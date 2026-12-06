@@ -129,6 +129,27 @@ model AutomationRun {
     @@map("automationRuns")
 }
 
+// What an operator-installed plugin keeps (src/lib/plugins/storage.js): one row
+// per plugin, server and key. `scope` is the server id, or the empty string for
+// a plugin's global data, and is part of the key because a unique index treats
+// NULLs as distinct: `guildId` alone could not make a global key unique. The
+// foreign key is what removes a server's plugin data with the server.
+model PluginData {
+    createdAt DateTime @default(now())
+    guild     Guild?   @relation(fields: [guildId], references: [id], onDelete: Cascade)
+    guildId   String?  @db.VarChar(19)
+    key       String   @db.VarChar(128)
+    pluginId  String   @db.VarChar(32)
+    scope     String   @db.VarChar(19)
+    updatedAt DateTime @updatedAt
+    // { v: <the plugin's value> }, so a plugin can keep a bare null.
+    value     Json
+
+    @@id([pluginId, scope, key])
+    @@index([guildId])
+    @@map("pluginData")
+}
+
 // NULL on any of the columns marked "inheritable" means "use the server-wide
 // default" — the matching column on `Guild`, and failing that a built-in from
 // `src/lib/settings/inheritance.js`. That is why none of them carry a @default:
@@ -297,6 +318,7 @@ model Guild {
     autoClose         Int          @default(43200000)
     autoTag           Json         @default("[]")
     automations       Automation[]
+    pluginData        PluginData[]
     archive           Boolean      @default(true)
     awaitingStaffEmoji String?     // category default
     blockedRoles      Json?        // category default
