@@ -1205,7 +1205,7 @@
 													slot="footer"
 													footer-image={data.client.avatar}
 												>
-													{data.settings.footer}
+													{preview(catalogue, 'footer', data.settings.footer)}
 												</discord-embed-footer>
 											{/if}
 										</discord-embed>

@@ -166,7 +166,7 @@
 		{#if footer}
 			<!-- Escaped by renderMarkdown before parsing; see $lib/markdown.js. -->
 			<!-- eslint-disable-next-line svelte/no-at-html-tags -->
-			<p class="text-xs text-gray-500 dark:text-slate-400">{@html md(footer)}</p>
+			<p class="text-xs text-gray-500 dark:text-slate-400">{@html md(preview(catalogue, 'footer', footer))}</p>
 		{/if}
 	{:else if block.type === 'mentions'}
 		<p class="text-sm">

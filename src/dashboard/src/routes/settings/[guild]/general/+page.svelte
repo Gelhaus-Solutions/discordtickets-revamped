@@ -37,6 +37,7 @@
 	import LayoutModal from '$components/AutomationEditor/LayoutModal.svelte';
 	import { summariseLayout } from '$components/BlockEditor/blocks.js';
 	import { placeholders } from '$lib/placeholders.js';
+	import PlaceholderPicker from '$components/PlaceholderPicker.svelte';
 	/**
 	 * @typedef {Object} Props
 	 * @property {import('./$types').PageData} data
@@ -341,11 +342,81 @@
 		}
 	};
 
+	// The footer image. Nothing is uploaded until the form is saved, so a stray
+	// click on a file leaves the server as it was.
+	const FOOTER_ICON_MAX_BYTES = 512 * 1024;
+	let footerInput = $state();
+	let footerIconInput = $state();
+	let footerIconUpload = $state(null); // a data URI waiting to be sent
+	let footerIconRemoved = $state(false);
+	// svelte-ignore state_referenced_locally
+	const hasStoredIcon = data.settings.footerIconVersion > 0;
+	const footerIconPreview = $derived(
+		footerIconUpload ??
+			(hasStoredIcon && !footerIconRemoved
+				? `/api/footer-icon/${$page.params.guild}?v=${data.settings.footerIconVersion}`
+				: null)
+	);
+
+	const pickFooterIcon = (event) => {
+		const file = event.target.files?.[0];
+		if (!file) return;
+		if (file.size > FOOTER_ICON_MAX_BYTES) {
+			error = new Error(
+				`The footer icon must be smaller than ${FOOTER_ICON_MAX_BYTES / 1024} KB. The selected file is ${Math.ceil(file.size / 1024)} KB.`
+			);
+			event.target.value = '';
+			return;
+		}
+		const reader = new FileReader();
+		reader.onload = (e) => {
+			error = null;
+			footerIconUpload = e.target?.result;
+			footerIconRemoved = false;
+			settings.footerIcon = 'custom';
+			modified = true;
+		};
+		reader.onerror = () => (error = new Error('Failed to read file'));
+		reader.readAsDataURL(file);
+	};
+
+	const removeFooterIcon = () => {
+		footerIconUpload = null;
+		footerIconRemoved = true;
+		if (footerIconInput) footerIconInput.value = '';
+		if (settings.footerIcon === 'custom') settings.footerIcon = 'guild';
+		modified = true;
+	};
+
+	const saveFooterIcon = async () => {
+		const url = `/api/admin/guilds/${$page.params.guild}/footer-icon`;
+		const headers = { 'Content-Type': 'application/json; charset=UTF-8' };
+		let response;
+		if (footerIconUpload) {
+			response = await fetch(url, {
+				method: 'PUT',
+				body: JSON.stringify({ image: footerIconUpload }),
+				credentials: 'include',
+				headers
+			});
+		} else if (footerIconRemoved && hasStoredIcon) {
+			response = await fetch(url, { method: 'DELETE', credentials: 'include', headers });
+		} else {
+			return;
+		}
+		if (!response.ok) throw await response.json();
+	};
+
 	const submit = async () => {
 		try {
 			// error = null;
 			loading = true;
+			if (settings.footerIcon === 'custom' && !footerIconPreview) {
+				throw new Error('Upload an image to use a custom footer icon.');
+			}
+			await saveFooterIcon();
 			const json = { ...settings };
+			delete json.footerIconVersion;
 			json.autoClose = settings.autoClose ? ms(settings.autoClose) : null;
 			json.staleAfter = settings.staleAfter ? ms(settings.staleAfter) : null;
 			// if (json.autoClose !== null && json.staleAfter === null)
@@ -582,14 +653,60 @@
 				</label>
 			</div>
 			<div>
-				<label class="font-medium">
+				<label for="footer" class="font-medium">
 					Footer
 					<i
 						class="fa-solid fa-circle-question cursor-help text-gray-500 dark:text-slate-400"
 						title="What text should be at the bottom of embeds?"
 					></i>
-					<input type="text" class="input form-input" bind:value={settings.footer} />
 				</label>
+				<div class="flex items-center gap-2">
+					<input
+						type="text"
+						id="footer"
+						class="input form-input"
+						bind:this={footerInput}
+						bind:value={settings.footer}
+					/>
+					<PlaceholderPicker target={footerInput} context="footer" />
+				</div>
+			</div>
+			<div>
+				<span class="font-medium">Footer icon</span>
+				<div class="mt-2 flex flex-col gap-2">
+					<label class="flex items-center gap-2">
+						<input type="radio" value="guild" bind:group={settings.footerIcon} />
+						Server icon
+					</label>
+					<label class="flex items-center gap-2">
+						<input type="radio" value="custom" bind:group={settings.footerIcon} />
+						Custom image
+					</label>
+					<label class="flex items-center gap-2">
+						<input type="radio" value="none" bind:group={settings.footerIcon} />
+						None
+					</label>
+				</div>
+				{#if settings.footerIcon === 'custom'}
+					<div class="mt-3 flex items-center gap-3">
+						{#if footerIconPreview}
+							<img src={footerIconPreview} alt="Footer icon" class="h-10 w-10 rounded-full" />
+							<button
+								type="button"
+								onclick={removeFooterIcon}
+								class="rounded-lg bg-red-300 p-2 px-4 font-medium transition duration-300 hover:bg-red-500 hover:text-white dark:bg-red-500/50 dark:hover:bg-red-500"
+							>
+								Remove
+							</button>
+						{/if}
+						<input
+							type="file"
+							accept="image/png,image/jpeg,image/gif,image/webp"
+							bind:this={footerIconInput}
+							onchange={pickFooterIcon}
+						/>
+					</div>
+				{/if}
 			</div>
 			<div>
 				<label class="font-medium">
