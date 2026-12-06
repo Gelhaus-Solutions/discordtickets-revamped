@@ -86,6 +86,20 @@ commands:
         reason:
           description: The reason for closing the ticket
           name: reason
+    dms:
+      description: Choose whether the bot may send you direct messages
+      name: dms
+      options:
+        receive:
+          description: Whether to receive direct messages from the bot
+          name: receive
+      response:
+        off:
+          description: You will no longer receive direct messages from the bot, in any server.
+          title: Direct messages off
+        on:
+          description: You can receive direct messages from the bot, unless a server has turned them off.
+          title: Direct messages on
     emoji:
       cleared:
         description: This ticket's emoji has been cleared.
