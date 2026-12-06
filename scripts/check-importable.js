@@ -42,7 +42,7 @@ const scalars = model => {
 
 // [model, allow-list, keys the importer handles itself]
 const MODELS = [
-	['Guild', F.GUILD_FIELDS, ['categories', 'createdAt', 'id', 'tags']],
+	['Guild', F.GUILD_FIELDS, F.GUILD_IGNORED_FIELDS],
 	['Category', F.CATEGORY_FIELDS, ['backupCategoryId', 'createdAt', 'guildId', 'id', 'questions']],
 	['Question', F.QUESTION_FIELDS, ['categoryId', 'createdAt']],
 	['Tag', F.TAG_FIELDS, ['createdAt', 'guildId', 'id']],

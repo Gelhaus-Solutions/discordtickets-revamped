@@ -87,6 +87,7 @@ const temporal = require('../temporal');
 const {
 	CATEGORY_FIELDS,
 	GUILD_FIELDS,
+	GUILD_IGNORED_FIELDS,
 	QUESTION_FIELDS,
 	TAG_FIELDS,
 	pick,
@@ -2166,7 +2167,7 @@ module.exports = class TicketManager {
 		// answers and message history — to the importing guild. Every payload is
 		// rebuilt from an explicit column list instead, and an unrecognised key
 		// aborts the import rather than being dropped silently.
-		const guildData = pick(settings, GUILD_FIELDS, 'guild setting', ['categories', 'createdAt', 'id', 'tags']);
+		const guildData = pick(settings, GUILD_FIELDS, 'guild setting', GUILD_IGNORED_FIELDS);
 		const tagData = (settings.tags ?? []).map(tag => pick(tag, TAG_FIELDS, 'tag', ['createdAt', 'guildId', 'id']));
 
 		// Read before the delete below cascades these rows away, so the stored

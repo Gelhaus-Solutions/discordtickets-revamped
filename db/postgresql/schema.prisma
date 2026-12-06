@@ -331,6 +331,8 @@ model Guild {
     ratelimit         Int?         // category default
     reopenWindow      Int          @default(0)
     requiredRoles     Json?        // category default
+    // `{ [roleId]: ('feedback' | 'settings' | 'staff')[] }`; NULL grants nothing. See src/lib/permissions.js.
+    rolePermissions   Json?
     skipCloseRequest  Boolean?     // category default
     staffRoles        Json?        // category default
     staleAfter        Int?

@@ -75,6 +75,17 @@ const GUILD_FIELDS = [
 	'botUsername',
 ];
 
+// Columns of an exported guild that an import reads past instead of refusing:
+// relations the importer rebuilds itself, and `rolePermissions`, whose role IDs
+// belong to the server it was exported from.
+const GUILD_IGNORED_FIELDS = [
+	'categories',
+	'createdAt',
+	'id',
+	'rolePermissions',
+	'tags',
+];
+
 const CATEGORY_FIELDS = [
 	'autoAssign',
 	'awaitingStaffEmoji',
@@ -271,6 +282,7 @@ module.exports = {
 	FEEDBACK_ANSWER_FIELDS,
 	FEEDBACK_FIELDS,
 	GUILD_FIELDS,
+	GUILD_IGNORED_FIELDS,
 	GUILD_SETTINGS_FIELDS,
 	QUESTION_ANSWER_FIELDS,
 	QUESTION_FIELDS,
