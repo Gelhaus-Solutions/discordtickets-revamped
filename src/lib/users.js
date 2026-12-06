@@ -4,14 +4,6 @@ const {
 } = require('discord.js');
 
 /**
- *
- * @param {import("discord.js").Client} client
- * @param {string} userId
- * @returns {Promise<Collection<import("discord.js").Guild>}
- */
-module.exports.getCommonGuilds = (client, userId) => client.guilds.cache.filter(guild => guild.members.cache.has(userId));
-
-/**
  * Every role that is staff *somewhere* in this guild, cached for `isStaff`.
  *
  * A category's `staffRoles` may be NULL, meaning "use the server-wide default",

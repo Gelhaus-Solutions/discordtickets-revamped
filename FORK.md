@@ -218,6 +218,7 @@ supported, because Temporal's native addon has no musl build.
 | In-process scheduling | Replaced by Temporal, which is a required dependency. |
 | Separate dashboard deployment | Merged into this repo and served by the bot. |
 | Alpine / musl images | Unsupported. |
+| Tickets opened by direct message | Removed. Members open tickets from a panel or `/new`. |
 
 Upstream configuration that this fork does not change is still documented at
 <https://discordtickets.app>. What it does add or change is in

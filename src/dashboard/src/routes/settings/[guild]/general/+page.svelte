@@ -560,7 +560,7 @@
 					Disable DMs
 					<i
 						class="fa-solid fa-circle-question cursor-help text-gray-500 dark:text-slate-400"
-						title="Stop the bot from sending DMs to members, and from responding to DMs, for this server?"
+						title="Stop the bot from sending DMs to members for this server?"
 					></i>
 					<input
 						type="checkbox"

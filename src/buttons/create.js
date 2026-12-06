@@ -16,7 +16,6 @@ module.exports = class CreateButton extends Button {
 		await this.client.tickets.create({
 			categoryId: id.target,
 			interaction,
-			topic: id.topic,
 		});
 	}
 };

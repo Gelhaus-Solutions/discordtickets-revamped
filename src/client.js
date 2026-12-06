@@ -29,9 +29,6 @@ module.exports = class Client extends FrameworkClient {
 			{
 				intents: [
 					...[
-						GatewayIntentBits.DirectMessages,
-						GatewayIntentBits.DirectMessageReactions,
-						GatewayIntentBits.DirectMessageTyping,
 						GatewayIntentBits.MessageContent,
 						GatewayIntentBits.Guilds,
 						GatewayIntentBits.GuildMembers,

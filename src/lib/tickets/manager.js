@@ -325,20 +325,12 @@ module.exports = class TicketManager {
 		const category = await this.getCategory(categoryId);
 
 		if (!category) {
-			let settings;
-			if (interaction.guild) {
-				settings = await this.client.prisma.guild.findUnique({ where: { id: interaction.guild.id } });
-			} else {
-				settings = {
-					errorColour: 'Red',
-					locale: 'en-GB',
-				};
-			}
+			const settings = await this.client.prisma.guild.findUnique({ where: { id: interaction.guild.id } });
 			const getMessage = this.client.i18n.getLocale(settings.locale);
 			return await interaction.reply({
 				embeds: [
 					new ExtendedEmbedBuilder({
-						iconURL: interaction.guild?.iconURL(),
+						iconURL: interaction.guild.iconURL(),
 						text: settings.footer,
 					})
 						.setColor(settings.errorColour)
