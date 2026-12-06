@@ -2,6 +2,13 @@ import { ScheduleOverlapPolicy } from '@temporalio/client';
 import { ensureTemporalClient } from './client';
 import { getTemporalConfig } from './config';
 import {
+	isSharded,
+	queueForGuild,
+	shardCount,
+	shardTaskQueue,
+	type ShardAssignment,
+} from './shards';
+import {
 	WorkflowType,
 	automationScheduleId,
 } from './task-queues';
@@ -12,6 +19,8 @@ interface ScheduleDef {
 	/** Interval in milliseconds (a valid Temporal Duration). */
 	every: number;
 	enabled: boolean;
+	/** The queue to run on, when not the configured one. */
+	queue?: string;
 }
 
 const HOUR = 60 * 60 * 1000;
@@ -27,24 +36,43 @@ export interface ScheduleFlags {
 	updates?: boolean;
 }
 
+/** The per-shard sweep's schedule id; the unsharded one stays `stale-sweep`. */
+const SWEEP_ID = 'stale-sweep';
+const sweepScheduleId = (shard: number): string => `${SWEEP_ID}-shard-${shard}`;
+
 const nameIs = (err: unknown, name: string): boolean =>
 	!!err && typeof err === 'object' && (err as { name?: string }).name === name;
 
 /** Idempotently create (or remove, when disabled) the recurring Temporal Schedules. */
-export async function ensureSchedules(flags: ScheduleFlags = {}): Promise<void> {
+export async function ensureSchedules(flags: ScheduleFlags = {}, shards?: ShardAssignment): Promise<void> {
 	const client = await ensureTemporalClient();
-	const { taskQueue } = getTemporalConfig();
+	const { taskQueue: baseQueue } = getTemporalConfig();
+	const sharded = isSharded() && !!shards;
 
-	const schedules: ScheduleDef[] = [
-		{
-			// Not optional, and not a tidy-up job: this is what closes an inactive
-			// ticket whose own workflow died, so it is the difference between the
-			// auto-close being reliable and being usually.
+	// What is not tied to a guild runs once for the whole fleet: unsharded that
+	// is the one process, sharded it is the one holding shard 0.
+	const primary = !sharded || shards!.primary;
+
+	// Not optional, and not a tidy-up job: this is what closes an inactive
+	// ticket whose own workflow died, so it is the difference between the
+	// auto-close being reliable and being usually. Sharded, every shard sweeps
+	// its own guilds, on its own queue.
+	const sweeps: ScheduleDef[] = sharded
+		? shards!.ids.map(shard => ({
 			enabled: true,
 			every: 15 * MINUTE,
-			id: 'stale-sweep',
+			id: sweepScheduleId(shard),
+			queue: shardTaskQueue(baseQueue, shard),
 			workflowType: WorkflowType.staleSweep,
-		},
+		}))
+		: [{
+			enabled: true,
+			every: 15 * MINUTE,
+			id: SWEEP_ID,
+			workflowType: WorkflowType.staleSweep,
+		}];
+
+	const singletons: ScheduleDef[] = [
 		{
 			enabled: flags.stats !== false,
 			every: 12 * HOUR,
@@ -73,8 +101,22 @@ export async function ensureSchedules(flags: ScheduleFlags = {}): Promise<void> 
 		},
 	];
 
+	const schedules: ScheduleDef[] = [...sweeps, ...(primary ? singletons : [])];
+
 	// Drop schedules that no longer exist in code (e.g. the old db-maintenance no-op).
-	for (const id of RETIRED_SCHEDULE_IDS) {
+	const retired = [...RETIRED_SCHEDULE_IDS];
+	if (primary) {
+		// Switching between the two modes leaves the other mode's sweeps behind,
+		// pointing at queues nobody polls. Only the primary tidies, and only what
+		// no process can still be using: the unsharded sweep once sharded, and
+		// every shard's sweep once not, or past the shard count.
+		if (sharded) retired.push(SWEEP_ID);
+		for await (const schedule of client.schedule.list()) {
+			const match = /^stale-sweep-shard-(\d+)$/.exec(schedule.scheduleId);
+			if (match && (!sharded || Number(match[1]) >= shardCount())) retired.push(schedule.scheduleId);
+		}
+	}
+	for (const id of retired) {
 		try {
 			await client.schedule.getHandle(id).delete();
 		} catch {
@@ -94,7 +136,7 @@ export async function ensureSchedules(flags: ScheduleFlags = {}): Promise<void> 
 		try {
 			await client.schedule.create({
 				action: {
-					taskQueue,
+					taskQueue: s.queue ?? baseQueue,
 					type: 'startWorkflow',
 					workflowId: `${s.id}-scheduled`,
 					workflowType: s.workflowType,
@@ -132,7 +174,9 @@ export interface AutomationSchedule {
  */
 export async function upsertAutomationSchedule(input: AutomationSchedule): Promise<void> {
 	const client = await ensureTemporalClient();
-	const { taskQueue } = getTemporalConfig();
+	// A cron automation runs on its guild's shard, like everything else of the
+	// guild's.
+	const taskQueue = queueForGuild(getTemporalConfig().taskQueue, input.guildId);
 	const scheduleId = automationScheduleId(input.guildId, input.key, input.nodeId);
 
 	const action = {

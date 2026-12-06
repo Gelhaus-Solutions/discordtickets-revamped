@@ -30,6 +30,7 @@ module.exports = class extends Listener {
 
 		if (ticket?.open) {
 			await temporal.startCloseTicket({
+				guildId: ticket.guildId,
 				reason: 'thread deleted',
 				ticketId: ticket.id,
 			}).catch(err => client.log.error(err));

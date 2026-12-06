@@ -1696,6 +1696,7 @@ module.exports = class TicketManager {
 			} else {
 				await temporal.startCloseTicket({
 					closedBy,
+					guildId: ticket.guildId,
 					reason,
 					ticketId,
 				});

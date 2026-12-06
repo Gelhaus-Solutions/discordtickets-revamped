@@ -127,6 +127,7 @@ module.exports = class ForceCloseSlashCommand extends SlashCommand {
 
 			await temporal.startCloseTicket({
 				closedBy: interaction.user.id,
+				guildId: interaction.guildId,
 				lock: interaction.options.getBoolean('lock', false) ?? false,
 				reason: interaction.options.getString('reason', false),
 				ticketId: ticket.id,
@@ -237,6 +238,7 @@ module.exports = class ForceCloseSlashCommand extends SlashCommand {
 						// Durable parent workflow fans out bounded-concurrency child closes.
 						await temporal.startBulkClose({
 							closedBy: interaction.user.id,
+							guildId: interaction.guildId,
 							lock: interaction.options.getBoolean('lock', false) ?? false,
 							reason: interaction.options.getString('reason', false),
 							ticketIds: tickets.map(t => t.id),
@@ -307,6 +309,7 @@ module.exports = class ForceCloseSlashCommand extends SlashCommand {
 			// unhandled rejection three seconds later with no user feedback.
 			await temporal.startCloseTicket({
 				closedBy: interaction.user.id,
+				guildId: interaction.guildId,
 				lock: interaction.options.getBoolean('lock', false) ?? false,
 				reason: interaction.options.getString('reason', false),
 				ticketId: ticket.id,

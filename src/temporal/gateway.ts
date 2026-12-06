@@ -8,6 +8,7 @@ import type { Client, WorkflowHandle } from '@temporalio/client';
 import { ensureTemporalClient } from './client';
 import { getTemporalConfig } from './config';
 import { buildSearchAttributes } from './search-attributes';
+import { queueForGuild } from './shards';
 import {
 	QueryName,
 	SignalName,
@@ -45,8 +46,9 @@ import type {
 const isAlreadyStarted = (err: unknown): boolean =>
 	!!err && typeof err === 'object' && (err as { name?: string }).name === 'WorkflowExecutionAlreadyStartedError';
 
-function taskQueue(): string {
-	return getTemporalConfig().taskQueue;
+/** The queue for a guild's work: the configured one, or its shard's. */
+function queueFor(guildId: string | null | undefined): string {
+	return queueForGuild(getTemporalConfig().taskQueue, guildId);
 }
 
 /**
@@ -58,7 +60,7 @@ export async function signalTicketActivity(input: StaleTicketInput): Promise<voi
 	const client = await ensureTemporalClient();
 	await client.workflow.signalWithStart(WorkflowType.staleTicket, {
 		workflowId: staleWorkflowId(input.ticketId),
-		taskQueue: taskQueue(),
+		taskQueue: queueFor(input.guildId),
 		args: [input],
 		searchAttributes: buildSearchAttributes({
 			guildId: input.guildId,
@@ -82,7 +84,7 @@ export async function deferChannelRename(input: DeferredRenameInput): Promise<vo
 	const client = await ensureTemporalClient();
 	await client.workflow.signalWithStart(WorkflowType.deferredRename, {
 		workflowId: renameWorkflowId(input.ticketId),
-		taskQueue: taskQueue(),
+		taskQueue: queueFor(input.guildId),
 		args: [input],
 		searchAttributes: buildSearchAttributes({
 			guildId: input.guildId,
@@ -117,7 +119,7 @@ export async function scheduleAwaitingRename(input: AwaitingRenameInput): Promis
 	const client = await ensureTemporalClient();
 	await client.workflow.signalWithStart(WorkflowType.awaitingRename, {
 		workflowId: awaitingRenameWorkflowId(input.ticketId),
-		taskQueue: taskQueue(),
+		taskQueue: queueFor(input.guildId),
 		args: [input],
 		searchAttributes: buildSearchAttributes({
 			guildId: input.guildId,
@@ -149,7 +151,7 @@ export async function ensureStaleWorkflow(input: StaleTicketInput): Promise<void
 	try {
 		await client.workflow.start(WorkflowType.staleTicket, {
 			workflowId: staleWorkflowId(input.ticketId),
-			taskQueue: taskQueue(),
+			taskQueue: queueFor(input.guildId),
 			args: [input],
 			searchAttributes: buildSearchAttributes({
 				guildId: input.guildId,
@@ -206,9 +208,10 @@ export async function startCloseTicket(input: CloseTicketInput): Promise<void> {
 	try {
 		await client.workflow.start(WorkflowType.closeTicket, {
 			workflowId: closeWorkflowId(input.ticketId),
-			taskQueue: taskQueue(),
+			taskQueue: queueFor(input.guildId),
 			args: [input],
 			searchAttributes: buildSearchAttributes({
+				guildId: input.guildId ?? undefined,
 				kind: WorkflowKind.close,
 				ticketId: input.ticketId,
 				userId: input.closedBy ?? undefined,
@@ -228,7 +231,7 @@ export async function startReopenWindow(input: ReopenWindowInput): Promise<void>
 	try {
 		await client.workflow.start(WorkflowType.reopenWindow, {
 			workflowId: reopenWorkflowId(input.ticketId),
-			taskQueue: taskQueue(),
+			taskQueue: queueFor(input.guildId),
 			args: [input],
 			searchAttributes: buildSearchAttributes({
 				guildId: input.guildId,
@@ -332,7 +335,7 @@ export async function startCloseRequestTimeout(
 					userId: input.closedBy ?? undefined,
 				}),
 				startDelay: Math.ceil(delayMs),
-				taskQueue: taskQueue(),
+				taskQueue: queueFor(input.guildId),
 				workflowId: `close-request-${ticketId}`,
 			},
 		);
@@ -354,9 +357,10 @@ export async function startBulkClose(input: BulkCloseInput): Promise<WorkflowHan
 	const client = await ensureTemporalClient();
 	return client.workflow.start(WorkflowType.bulkClose, {
 		workflowId: `bulk-close-${Date.now()}`,
-		taskQueue: taskQueue(),
+		taskQueue: queueFor(input.guildId),
 		args: [input],
 		searchAttributes: buildSearchAttributes({
+			guildId: input.guildId ?? undefined,
 			kind: WorkflowKind.bulkClose,
 			userId: input.closedBy ?? undefined,
 		}),
@@ -367,7 +371,7 @@ export async function startCascadeCloseUser(input: CascadeCloseUserInput): Promi
 	const client = await ensureTemporalClient();
 	return client.workflow.start(WorkflowType.cascadeCloseUser, {
 		workflowId: `cascade-close-${input.guildId}-${input.userId}`,
-		taskQueue: taskQueue(),
+		taskQueue: queueFor(input.guildId),
 		args: [input],
 		searchAttributes: buildSearchAttributes({
 			guildId: input.guildId,
@@ -385,7 +389,7 @@ export async function startExportGuild(input: ExportGuildInput): Promise<Workflo
 	const client = await ensureTemporalClient();
 	return client.workflow.start(WorkflowType.exportGuild, {
 		workflowId: exportWorkflowId(input.guildId),
-		taskQueue: taskQueue(),
+		taskQueue: queueFor(input.guildId),
 		args: [input],
 		searchAttributes: buildSearchAttributes({
 			guildId: input.guildId,
@@ -449,7 +453,7 @@ export async function startImportGuild(input: ImportGuildInput): Promise<Workflo
 	const client = await ensureTemporalClient();
 	return client.workflow.start(WorkflowType.importGuild, {
 		workflowId: importWorkflowId(input.guildId),
-		taskQueue: taskQueue(),
+		taskQueue: queueFor(input.guildId),
 		args: [input],
 		searchAttributes: buildSearchAttributes({
 			guildId: input.guildId,
@@ -468,9 +472,10 @@ export async function startGenerateTranscript(input: GenerateTranscriptInput): P
 	const client = await ensureTemporalClient();
 	return client.workflow.start(WorkflowType.generateTranscript, {
 		workflowId: `transcript-${input.ticketId}-${Date.now()}`,
-		taskQueue: taskQueue(),
+		taskQueue: queueFor(input.guildId),
 		args: [input],
 		searchAttributes: buildSearchAttributes({
+			guildId: input.guildId ?? undefined,
 			kind: WorkflowKind.transcript,
 			ticketId: input.ticketId,
 		}),
@@ -493,7 +498,7 @@ export async function startAutomationRun(input: AutomationRunInput): Promise<voi
 				guildId: input.guildId,
 				kind: WorkflowKind.automation,
 			}),
-			taskQueue: taskQueue(),
+			taskQueue: queueFor(input.guildId),
 			workflowId: automationRunWorkflowId(input.runId),
 		});
 	} catch (err) {

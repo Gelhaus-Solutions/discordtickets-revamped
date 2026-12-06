@@ -5,6 +5,11 @@
 
 export interface CloseTicketInput {
 	ticketId: string;
+	/**
+	 * The ticket's guild. Routes the workflow to the shard that holds it, so it
+	 * is required whenever the bot is sharded.
+	 */
+	guildId?: string | null;
 	/** Discord user id that requested the close, or null for automated closes. */
 	closedBy?: string | null;
 	reason?: string | null;
@@ -57,6 +62,8 @@ export interface StaleSweepResult {
 
 export interface BulkCloseInput {
 	ticketIds: string[];
+	/** The guild every ticket belongs to; see `CloseTicketInput.guildId`. */
+	guildId?: string | null;
 	closedBy?: string | null;
 	reason?: string | null;
 	lock?: boolean;
@@ -136,6 +143,8 @@ export interface ImportGuildInput {
 
 export interface GenerateTranscriptInput {
 	ticketId: string;
+	/** The ticket's guild; see `CloseTicketInput.guildId`. */
+	guildId?: string | null;
 }
 
 export interface JobResult {

@@ -16,6 +16,16 @@ export {
 	startWorker,
 	stopWorker,
 } from './worker';
+export type { ShardAssignment } from './shards';
+export {
+	isSharded,
+	queuesToPoll,
+	queueForGuild,
+	shardCount,
+	shardForGuild,
+	shardOfTaskQueue,
+	shardTaskQueue,
+} from './shards';
 export {
 	deleteAutomationSchedule,
 	ensureSchedules,

@@ -9,10 +9,11 @@ import { getTemporalConfig, type TemporalConfig } from './config';
 import { getTemporalClient } from './client';
 import { type ActivityDeps, makeActivities } from './activities';
 import { sentryActivityInterceptors } from './sentry';
+import { type ShardAssignment, queuesToPoll } from './shards';
 
-let _worker: Worker | null = null;
+let _workers: Worker[] = [];
 let _connection: NativeConnection | null = null;
-let _runPromise: Promise<void> | null = null;
+let _runPromises: Promise<void>[] = [];
 
 /**
  * Promote this build to the deployment's Current Version. The server rejects
@@ -84,13 +85,16 @@ function isUnimplemented(err: unknown): boolean {
 }
 
 /**
- * Start the embedded Temporal Worker inside the bot process.
+ * Start the embedded Temporal Worker(s) inside the bot process.
  * TODO: extract this into a standalone worker process/fleet once the bot needs
  * to scale activity execution independently of the gateway (see plan).
  */
-export async function startWorker(deps: ActivityDeps): Promise<Worker> {
-	if (_worker) return _worker;
+export async function startWorker(deps: ActivityDeps, shards?: ShardAssignment): Promise<Worker[]> {
+	if (_workers.length > 0) return _workers;
 	const cfg = getTemporalConfig();
+	const queues = queuesToPoll(cfg.taskQueue, shards);
+	// The budgets in `cfg.worker` are for the process, not for each queue.
+	const share = (n: number): number => Math.max(1, Math.ceil(n / queues.length));
 	// A previous attempt that dialled successfully and then failed further down
 	// (Worker.create, a bad bundle) left its connection behind. Startup is
 	// retried now, so drop it rather than leaking a native connection per try.
@@ -100,40 +104,62 @@ export async function startWorker(deps: ActivityDeps): Promise<Worker> {
 	}
 	_connection = await createWorkerConnection();
 
-	const options: WorkerOptions = {
-		activities: makeActivities(deps),
+	const activities = makeActivities(deps);
+	const baseOptions = {
+		activities,
 		connection: _connection,
 		// Activity-side half of the trace propagation set up in ./sentry.ts.
 		// Only `activity` — workflow interceptors would have to live inside the
 		// sandboxed bundle, where calling Sentry breaks determinism.
 		interceptors: { activity: [sentryActivityInterceptors] },
 		namespace: cfg.namespace,
-		taskQueue: cfg.taskQueue,
 		workflowBundle: { codePath: join(__dirname, 'workflow-bundle.js') },
 		// Bound activity concurrency so a 60-min export/import can't monopolise the
-		// slots that fast stale/close activities need (single shared task queue).
-		maxConcurrentActivityTaskExecutions: cfg.worker.maxConcurrentActivityTaskExecutions,
-		maxConcurrentWorkflowTaskExecutions: cfg.worker.maxConcurrentWorkflowTaskExecutions,
-		maxCachedWorkflows: cfg.worker.maxCachedWorkflows,
+		// slots that fast stale/close activities need (one budget per process,
+		// split across the queues it polls).
+		maxConcurrentActivityTaskExecutions: share(cfg.worker.maxConcurrentActivityTaskExecutions),
+		maxConcurrentWorkflowTaskExecutions: share(cfg.worker.maxConcurrentWorkflowTaskExecutions),
+		maxCachedWorkflows: share(cfg.worker.maxCachedWorkflows),
 		reuseV8Context: cfg.worker.reuseV8Context,
 	};
 
-	// Worker Deployments / versioning keyed on the 6-char git SHA. Kept off the
-	// typed literal above so minor SDK enum/shape drift can't break the build.
-	(options as unknown as { workerDeploymentOptions: unknown }).workerDeploymentOptions = {
-		// Old workers are not kept around, so newly-deployed workflows should roll
-		// straight onto the latest build rather than pinning to their start version.
-		defaultVersioningBehavior: 'AUTO_UPGRADE',
-		useWorkerVersioning: true,
-		version: {
-			buildId: cfg.buildId,
-			deploymentName: cfg.deploymentName,
-		},
-	};
-
-	_worker = await Worker.create(options);
-	_runPromise = _worker.run();
-	_runPromise.catch((err: unknown) => deps.client.log?.error?.(err));
+	const created: Worker[] = [];
+	try {
+		for (const taskQueue of queues) {
+			const options: WorkerOptions = {
+				...baseOptions,
+				taskQueue,
+			};
+			// Worker Deployments / versioning keyed on the 6-char git SHA. Kept off
+			// the typed literal above so minor SDK enum/shape drift can't break the
+			// build.
+			(options as unknown as { workerDeploymentOptions: unknown }).workerDeploymentOptions = {
+				// Old workers are not kept around, so newly-deployed workflows should
+				// roll straight onto the latest build rather than pinning to their
+				// start version.
+				defaultVersioningBehavior: 'AUTO_UPGRADE',
+				useWorkerVersioning: true,
+				version: {
+					buildId: cfg.buildId,
+					deploymentName: cfg.deploymentName,
+				},
+			};
+			created.push(await Worker.create(options));
+		}
+	} catch (err) {
+		// A half-started set would poll some queues and not others.
+		for (const worker of created) {
+			try {
+				worker.shutdown();
+			} catch {
+				// not yet running; its native resources go with the process
+			}
+		}
+		throw err;
+	}
+	_workers = created;
+	_runPromises = created.map(worker => worker.run());
+	for (const run of _runPromises) run.catch((err: unknown) => deps.client.log?.error?.(err));
 
 	// Promote this build to Current once its pollers are up (fire-and-forget).
 	// The catch is not decoration: `getTemporalClient()` throws when the client
@@ -145,11 +171,11 @@ export async function startWorker(deps: ActivityDeps): Promise<Worker> {
 		);
 	}
 
-	return _worker;
+	return _workers;
 }
 
 /**
- * Whether the embedded worker is actually polling.
+ * Whether the embedded workers are actually polling.
  *
  * This used to be `_worker !== null`, which is set once at creation and only
  * cleared by an explicit stopWorker() — so a worker that had since failed still
@@ -157,9 +183,9 @@ export async function startWorker(deps: ActivityDeps): Promise<Worker> {
  * (INITIALIZED / RUNNING / STOPPING / STOPPED / FAILED).
  */
 export function isWorkerRunning(): boolean {
-	if (!_worker) return false;
+	if (_workers.length === 0) return false;
 	try {
-		return _worker.getState() === 'RUNNING';
+		return _workers.every(worker => worker.getState() === 'RUNNING');
 	} catch {
 		// Older SDKs without getState(): fall back to "was created".
 		return true;
@@ -167,16 +193,16 @@ export function isWorkerRunning(): boolean {
 }
 
 export async function stopWorker(): Promise<void> {
-	if (_worker) _worker.shutdown();
-	if (_runPromise) {
+	for (const worker of _workers) worker.shutdown();
+	for (const run of _runPromises) {
 		try {
-			await _runPromise;
+			await run;
 		} catch {
 			// shutdown races are expected
 		}
 	}
 	if (_connection) await _connection.close();
-	_worker = null;
+	_workers = [];
 	_connection = null;
-	_runPromise = null;
+	_runPromises = [];
 }

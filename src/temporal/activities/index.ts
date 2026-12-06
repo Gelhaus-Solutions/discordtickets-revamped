@@ -8,6 +8,8 @@ import {
 	startCloseTicket,
 	startReopenWindow,
 } from '../gateway';
+import { getTemporalConfig } from '../config';
+import { shardCount, shardForGuild, shardOfTaskQueue } from '../shards';
 import type {
 	AutomationResumeResult,
 	AutomationRunState,
@@ -197,6 +199,20 @@ export function makeActivities(deps: ActivityDeps) {
 			if (process.env.PUBLIC_BOT === 'true') return result;
 
 			const now = Date.now();
+			// Sharded, each shard sweeps its own guilds on its own queue. The
+			// cache holds exactly this process's guilds, and the queue says which
+			// of this process's shards the pass is for, so two shards in one
+			// process do not sweep the same guilds twice.
+			let owned: { id: { in: string[] } } | undefined;
+			if (shardCount() > 1) {
+				const shard = shardOfTaskQueue(getTemporalConfig().taskQueue, Context.current().info.taskQueue);
+				owned = {
+					id: {
+						in: [...client.guilds.cache.keys()]
+							.filter((id: string) => shard === null || shardForGuild(id) === shard),
+					},
+				};
+			}
 			const guilds = await client.prisma.guild.findMany({
 				select: {
 					autoClose: true,
@@ -204,6 +220,7 @@ export function makeActivities(deps: ActivityDeps) {
 					reopenWindow: true,
 					staleAfter: true,
 				},
+				where: owned,
 			});
 
 			const overdue: SweepAction[] = [];
@@ -315,6 +332,7 @@ export function makeActivities(deps: ActivityDeps) {
 						}
 						await startCloseTicket({
 							closedBy: null,
+							guildId: action.guildId,
 							reason: 'inactivity',
 							ticketId: action.ticketId,
 						});
