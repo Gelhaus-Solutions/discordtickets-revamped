@@ -29,6 +29,7 @@ repeating it.
 | [HTML transcripts](#transcripts) | Rendered transcripts with a searchable archive | Text only |
 | [Bot customisation](#bot-customisation) | Per-server bot name, avatar, banner and bio | — |
 | [Inheritable settings](#inheritable-settings) | Server-wide defaults each category can override | — |
+| [Sharding](#sharding) | Several processes, each holding some of the Discord shards | Single process |
 | [Temporal](#temporal) | Scheduled and durable work survives restarts | In-process timers |
 | [Encryption at rest](#encryption) | Required, not optional | Optional |
 
@@ -192,6 +193,57 @@ every timer fires. Durable workflows survive restarts and are idempotent.
 The cost is a hard dependency: **Temporal is required**, and the bot exits at
 startup without it. The provided [docker-compose.yml](docker-compose.yml) brings
 up a cluster.
+
+### Sharding
+
+One process serves every server until it is told otherwise. Past what one
+gateway connection carries (Discord requires sharding from 2,500 servers), run
+several processes, each holding some of the shards.
+
+```env
+# every process
+SHARD_COUNT=4
+SHARD_PEERS=0-1=http://bot-a:8169;2-3=http://bot-b:8169
+# process A                # process B
+SHARD_IDS=0-1              SHARD_IDS=2-3
+```
+
+All processes share the database, the Temporal cluster, `ENCRYPTION_KEY` and the
+same `HTTP_EXTERNAL`. `SHARD_PEERS` may be the same list everywhere: a process
+ignores the entries for its own shards. Each process must be reachable from the
+others at its address; it is not for the public.
+
+A server lives on one shard, `(guild id >> 22) % SHARD_COUNT`, and all work for
+it runs on the process holding that shard:
+
+- **Discord events and commands** arrive there by themselves.
+- **Durable work** runs on a task queue per shard (`<TEMPORAL_TASK_QUEUE>-shard-<n>`),
+  which each process polls for the shards it holds. Workflows and activities
+  need no change: they run where they were started.
+- **The dashboard API** forwards a request for a server to the process holding
+  it, with the member's own cookie, so every process serves the whole dashboard.
+  Lists across servers (a member's servers, the totals) ask each process.
+- **Counters, cooldowns and caches** are per server, so they are only ever read
+  where they are written.
+
+The process holding shard 0 also runs what is once for the fleet: the stats
+report, the update check, retention, publishing commands and reconciling cron
+schedules. If it is down, those wait.
+
+Things to know when sharded:
+
+- Transcripts and exports on the `local` storage driver sit on the process that
+  wrote them. Use the S3 driver, or a volume shared by every process.
+- `config.yml` is read per process; keep them identical.
+- Tickets opened from a direct message are offered the servers of the process
+  that receives direct messages (shard 0) only.
+- Changing `SHARD_COUNT` moves servers between shards. Workflows already running
+  stay on the queue they started on, so end the stale-ticket workflows
+  (`TaskQueue` and `WorkflowKind = "stale"` in the Temporal UI) before the first
+  start; the startup sync starts them again where they belong. Do the same when
+  first going from one process to several, for the workflows on the unsharded
+  queue.
+- The rate limit on the API is per process.
 
 ### Databases
 
