@@ -14,6 +14,7 @@ const {
 const MAX_TRANSCRIPT_BYTES = 32 * 1024 * 1024;
 const archiver = require('archiver');
 const unzipper = require('unzipper');
+const { SOURCES } = require('../importers');
 const { createWriteStream } = require('node:fs');
 const { Readable } = require('node:stream');
 const { createInterface } = require('node:readline');
@@ -2321,6 +2322,151 @@ module.exports = class TicketManager {
 		}
 
 		client.log.success(`Imported ${settingsJSON.categories.length} categories, ${ticketsResolved.length} tickets and ${restored} transcripts into guild ${guildId}`);
+	}
+
+	/**
+	 * Import tickets from another ticket bot's export into a guild.
+	 *
+	 * Unlike `importGuildFromArchive` this adds to the guild and never replaces
+	 * it: settings, panels and the tickets it already has are untouched. Safe to
+	 * run again on the same export, because a ticket whose channel id is already
+	 * stored is skipped, so an interrupted import is finished by repeating it.
+	 *
+	 * Every ticket arrives closed (an open one in the source has no channel the
+	 * bot manages), under its source number if no number in the guild clashes
+	 * and otherwise after the guild's highest.
+	 *
+	 * @param {string} guildId
+	 * @param {string} source a key of `SOURCES`
+	 * @param {string[]} archivePaths absolute paths of the uploaded ZIPs
+	 * @param {() => void} [heartbeat]
+	 * @returns {Promise<{imported: number, skipped: number, categories: number, warnings: string[]}>}
+	 */
+	async importForeignArchive(guildId, source, archivePaths, heartbeat = () => { }) {
+		const client = this.client;
+		const importer = Object.hasOwn(SOURCES, source) ? SOURCES[source] : null;
+		if (!importer) throw new Error(`Unknown import source "${source}"`);
+		client.keyv.delete(`cache/stats/guild:${guildId}`);
+
+		const entries = [];
+		for (const archivePath of archivePaths) {
+			const zip = await unzipper.Open.file(archivePath);
+			for (const file of zip.files) {
+				if (file.type === 'Directory') continue;
+				entries.push({
+					path: file.path,
+					read: () => file.buffer(),
+					size: file.uncompressedSize,
+				});
+			}
+		}
+		heartbeat();
+
+		const archive = await importer.read(entries);
+		client.log.info('Importing %d %s tickets into guild %s', archive.tickets.length, source, guildId);
+		heartbeat();
+
+		await client.prisma.guild.upsert({
+			create: { id: guildId },
+			select: { id: true },
+			update: {},
+			where: { id: guildId },
+		});
+
+		// Categories: one per source panel, reusing a category of the same name
+		// rather than adding a second.
+		const existingCategories = await client.prisma.category.findMany({
+			select: {
+				id: true,
+				name: true,
+			},
+			where: { guildId },
+		});
+		const categoryIds = new Map();
+		const byName = new Map(existingCategories.map(category => [category.name.toLowerCase(), category.id]));
+		let createdCategories = 0;
+		for (const category of archive.categories) {
+			let id = byName.get(category.name.toLowerCase());
+			if (id === undefined) {
+				({ id } = await client.prisma.category.create({
+					data: {
+						description: category.description ?? category.name,
+						discordCategory: category.discordCategory ?? '0',
+						emoji: category.emoji ?? '🎫',
+						guild: { connect: { id: guildId } },
+						name: category.name,
+						openingMessage: category.openingMessage ?? '',
+					},
+					select: { id: true },
+				}));
+				byName.set(category.name.toLowerCase(), id);
+				createdCategories++;
+			}
+			categoryIds.set(category.key, id);
+		}
+		heartbeat();
+
+		// What the guild already holds: ids to skip, numbers to avoid.
+		const channelIds = archive.tickets.map(ticket => ticket.channelId);
+		const present = new Set();
+		for (let i = 0; i < channelIds.length; i += 1000) {
+			const rows = await client.prisma.ticket.findMany({
+				select: { id: true },
+				where: { id: { in: channelIds.slice(i, i + 1000) } },
+			});
+			for (const row of rows) present.add(row.id);
+		}
+		// A ticket id is global, not per guild. One that belongs to another guild
+		// is skipped like one that is already here, and never touched.
+		const todo = archive.tickets.filter(ticket => !present.has(ticket.channelId));
+
+		const taken = await client.prisma.ticket.findMany({
+			select: { number: true },
+			where: { guildId },
+		});
+		const takenNumbers = new Set(taken.map(row => row.number));
+		const highest = taken.reduce((max, row) => Math.max(max, row.number), 0);
+		const clash = todo.some(ticket => takenNumbers.has(ticket.sourceNumber));
+		const offset = clash ? highest : 0;
+		if (clash) archive.warnings.push(`Ticket numbers clash with this server's, so the imported tickets are numbered from ${highest + 1}`);
+
+		const BATCH = 25;
+		let imported = 0;
+		for (let i = 0; i < todo.length; i += BATCH) {
+			const built = await Promise.all(todo.slice(i, i + BATCH).map(ticket =>
+				pools.import.queue(worker => worker.importForeignTicket(
+					JSON.stringify(ticket),
+					guildId,
+					ticket.categoryKey ? (categoryIds.get(ticket.categoryKey) ?? null) : null,
+					ticket.sourceNumber + offset,
+				))));
+			const queries = built.map(([data]) => client.prisma.ticket.create({
+				data,
+				select: { id: true },
+			}));
+			const messages = built.flatMap(([, rows]) => rows);
+			for (let j = 0; j < messages.length; j += 5000) {
+				queries.push(client.prisma.archivedMessage.createMany({
+					data: messages.slice(j, j + 5000),
+					skipDuplicates: true,
+				}));
+			}
+			await client.prisma.$transaction(queries);
+			imported += built.length;
+			heartbeat();
+		}
+
+		// `getNextNumber` counts from this cache once it holds a value.
+		delete this.$numbers[guildId];
+
+		const summary = {
+			categories: createdCategories,
+			imported,
+			skipped: archive.tickets.length - todo.length,
+			warnings: archive.warnings,
+		};
+		client.log.success('Imported %d tickets (%d skipped, %d categories added) into guild %s from %s', imported, summary.skipped, createdCategories, guildId, source);
+		return summary;
 	}
 
 	/**
