@@ -20,7 +20,7 @@ repeating it.
 | [Ticket priorities](#priorities-and-channel-name-emoji) | High / medium / low, shown in the channel name | Partial |
 | [Channel-name emoji](#priorities-and-channel-name-emoji) | Configurable per state and priority, per category | — |
 | [Waiting-on-staff status](#waiting-on-staff) | Tracks whether a ticket is waiting on staff or on its author | — |
-| [Automations](#automations) | A visual rule builder: 15 triggers, 13 actions, conditions, cron | — |
+| [Automations](#automations) | A visual rule builder: 20 triggers, 27 actions, conditions, cron | — |
 | [Panels](#panels-and-the-block-editor) | Multiple ticket panels per server, edited visually | Partial |
 | [Block editor](#panels-and-the-block-editor) | Compose Discord Components V2 messages without JSON | — |
 | [Settings dashboard](#the-dashboard) | In-repo, not a separate deployment | Separate repo |
@@ -88,18 +88,25 @@ whoever sent the last message. It drives the staff queue and, optionally, an
 emoji in the channel name — debounced, because Discord allows two channel
 renames per ten minutes.
 
+### Staff channel
+
+A category can give each ticket a private channel or thread for staff only, the
+opener is never added. Staff are added to it, which puts it in their list but
+does not notify them, so a category can also ask for the staff roles to be
+mentioned when it opens.
+
 ## Automations
 
 A visual rule builder in the dashboard, with no counterpart upstream. Rules are
 graphs of nodes, validated before they are saved and executed with a bounded
 runtime.
 
-- **15 triggers** — ticket created, claimed, released, closed, reopened, moved,
+- **20 triggers** — ticket created, claimed, released, closed, reopened, moved,
   stale, feedback received; message created; button pressed; menu selected;
   member joined or left; bot command; cron schedule.
-- **13 actions** — send, reply, DM, ephemeral reply, react; add or remove a
+- **27 actions** — send, reply, DM, ephemeral reply, react; add or remove a
   role; claim, close, move or rename a ticket; write to the log; run another
-  automation.
+  automation; open a thread or forum post; find an existing one.
 - **Conditions** for branching, an HTTP action for outbound calls, and cron
   triggers backed by Temporal schedules rather than an in-process timer.
 
