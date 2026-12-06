@@ -116,7 +116,7 @@
 				<i class="fas fa-star mb-4 text-4xl"></i>
 				<p class="text-center text-lg font-semibold">{t('home.tiles.feedback')}</p>
 			</a>
-			{#if guild.privilegeLevel > 0}
+			{#if guild.permissions.includes('staff')}
 				<a
 					href={`/${slug}/staff`}
 					class="link rounded-xl bg-gray-100 p-4 shadow-sm dark:bg-slate-800"
@@ -125,7 +125,7 @@
 					<p class="text-center text-lg font-semibold">{t('common:staff_dashboard')}</p>
 				</a>
 			{/if}
-			{#if guild.privilegeLevel >= 2}
+			{#if guild.permissions.includes('settings')}
 				<!-- The real snowflake, deliberately: this one belongs to /settings. -->
 				<a
 					href={`/settings/${guild.id}`}
@@ -149,7 +149,7 @@
 				</p>
 			</div>
 
-			{#if guild.privilegeLevel > 0 && counts}
+			{#if guild.permissions.includes('staff') && counts}
 				<!--
 					Totals only. The staff page owns the list; these are here so someone
 					landing on the guild page can see whether anything needs them, and

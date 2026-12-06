@@ -107,7 +107,7 @@
 								`basis-24` over a bare `flex-1` so the third button wraps onto
 								its own line instead of squashing all three in a grid column.
 							-->
-							{#if guild.privilegeLevel > 0}
+							{#if guild.permissions.length > 0}
 								<div class="mt-4 flex flex-wrap gap-2 text-sm">
 									<a
 										href={`/${slugOf(guild)}`}
@@ -116,6 +116,7 @@
 										<i class="fa-solid fa-house mr-1"></i>
 										{t('open_home')}
 									</a>
+									{#if guild.permissions.includes('staff')}
 									<a
 										href={`/${slugOf(guild)}/staff`}
 										class="link flex-1 basis-24 rounded-lg bg-gray-100 px-3 py-1.5 text-center dark:bg-slate-800"
@@ -123,7 +124,8 @@
 										<i class="fa-solid fa-user-group mr-1"></i>
 										{t('open_staff')}
 									</a>
-									{#if guild.privilegeLevel >= 2}
+									{/if}
+									{#if guild.permissions.includes('settings')}
 										<!-- The real snowflake: this one belongs to /settings. -->
 										<a
 											href={`/settings/${guild.id}`}

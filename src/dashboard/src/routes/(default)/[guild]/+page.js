@@ -8,7 +8,7 @@ export async function load({ fetch, parent }) {
 	const [mine, counts] = await Promise.all([
 		fetch(`/api/guilds/${guild.id}/tickets/@me?status=open`, opts),
 		// Staff only, and only the totals — the full list lives on the staff page.
-		guild.privilegeLevel > 0
+		guild.permissions.includes('staff')
 			? fetch(`/api/guilds/${guild.id}/tickets?countsOnly=true`, opts).catch(() => null)
 			: null
 	]);

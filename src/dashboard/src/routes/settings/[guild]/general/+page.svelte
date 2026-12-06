@@ -341,6 +341,26 @@
 		}
 	};
 
+	const PERMISSION_LABELS = {
+		settings: 'Settings',
+		staff: 'Staff dashboard',
+		feedback: 'Feedback'
+	};
+
+	// svelte-ignore state_referenced_locally
+	let rolePermissions = $state(structuredClone($state.snapshot(data.settings.rolePermissions ?? {})));
+	let rolePermissionsTouched = $state(false);
+	let roleFilter = $state('');
+
+	const toggleRolePermission = (roleId, permission, on) => {
+		const next = new Set(rolePermissions[roleId] ?? []);
+		if (on) next.add(permission);
+		else next.delete(permission);
+		if (next.size) rolePermissions[roleId] = [...next];
+		else delete rolePermissions[roleId];
+		rolePermissionsTouched = true;
+	};
+
 	const submit = async () => {
 		try {
 			// error = null;
@@ -373,6 +393,11 @@
 			delete json.inherited;
 			delete json.inheritable;
 			delete json.feedbackDefault;
+			delete json.permissions;
+			// Only sent when edited: the server refuses a change from anyone who
+			// cannot manage the server, and an untouched map is not a change.
+			delete json.rolePermissions;
+			if (rolePermissionsTouched) json.rolePermissions = $state.snapshot(rolePermissions);
 
 			const response = await fetch(`/api/admin/guilds/${$page.params.guild}/settings`, {
 				method: 'PATCH',
@@ -726,6 +751,52 @@
 						</div>
 					{/if}
 				</div>
+			</div>
+		</div>
+
+		<h2 class="mt-8 text-2xl font-bold">Role permissions</h2>
+		<p class="mb-2 text-base text-gray-500 dark:text-slate-400">
+			Server managers always have all three. Staff roles keep the staff dashboard. Only a
+			server manager can change this table.
+		</p>
+		<div class="rounded-lg bg-gray-100 p-4 dark:bg-slate-800">
+			<input
+				type="text"
+				class="input form-input mb-2"
+				placeholder="Filter roles"
+				bind:value={roleFilter}
+				onchange={(e) => e.stopPropagation()}
+			/>
+			<div class="max-h-96 overflow-y-auto">
+				<table class="w-full text-base">
+					<thead>
+						<tr class="text-left">
+							<th class="p-1 font-medium">Role</th>
+							{#each data.settings.permissions as permission (permission)}
+								<th class="p-1 text-center font-medium">{PERMISSION_LABELS[permission]}</th>
+							{/each}
+						</tr>
+					</thead>
+					<tbody>
+						{#each roles.filter((r) => r.name.toLowerCase().includes(roleFilter.trim().toLowerCase())) as role (role.id)}
+							<tr>
+								<td class="p-1" style={role._style}>{role.unicodeEmoji || ''} {role.name}</td>
+								{#each data.settings.permissions as permission (permission)}
+									<td class="p-1 text-center">
+										<input
+											type="checkbox"
+											class="form-checkbox"
+											aria-label={`${role.name}: ${PERMISSION_LABELS[permission]}`}
+											checked={(rolePermissions[role.id] ?? []).includes(permission)}
+											onchange={(e) =>
+												toggleRolePermission(role.id, permission, e.target.checked)}
+										/>
+									</td>
+								{/each}
+							</tr>
+						{/each}
+					</tbody>
+				</table>
 			</div>
 		</div>
 

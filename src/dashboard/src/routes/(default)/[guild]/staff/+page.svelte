@@ -322,7 +322,7 @@
 		{/if}
 	{/if}
 
-	{#if guild.privilegeLevel >= 2}
+	{#if guild.permissions.includes('settings')}
 		<p class="mt-6 text-xs text-gray-500 dark:text-slate-400">
 			{t('staff.closed_hint')}
 			<a
