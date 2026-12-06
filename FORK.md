@@ -176,6 +176,18 @@ into another instance. Both run as durable jobs, so a large export survives a
 restart, and the importer validates against an explicit allow-list rather than
 trusting the archive.
 
+Tickets can also be brought over from another ticket bot. An import adds to the
+server and never replaces anything, skips tickets it already holds so it can be
+repeated, and stores every ticket as closed.
+
+| Source | What to upload |
+| --- | --- |
+| `ticketsbot` | The data export and the transcripts export of the Tickets bot, as downloaded. Panels become categories; claims, close reasons and ratings are kept. |
+| `discordchatexporter` | A ZIP of [DiscordChatExporter](https://github.com/Tyrrrz/DiscordChatExporter) JSON files, one per ticket channel. Works for any bot, Ticket Tool included. |
+
+`POST /api/admin/guilds/:guild/import?source=ticketsbot` takes the files as a
+multipart upload.
+
 ## Infrastructure
 
 ### Temporal
