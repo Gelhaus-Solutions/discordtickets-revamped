@@ -320,6 +320,14 @@ model Guild {
     feedback          Feedback[]
     feedbackQuestions Json?        // category default
     footer            String?      @default("Discord Tickets by eartharoid™ & egelhaus™")
+    // Which image the embed footer carries: 'guild' (the server's own icon, what
+    // every footer showed before this column), 'custom' (footerIconImage) or
+    // 'none'.
+    footerIcon        String       @default("guild")
+    footerIconImage   GuildFooterIcon?
+    // Bumped on every upload. It is the cache-buster in the image URL, and 0
+    // means there is no image, so 'custom' without one falls back to 'guild'.
+    footerIconVersion Int          @default(0)
     id                String       @id @db.VarChar(19)
     locale            String       @default("en-GB")
     logChannel        String?      @db.VarChar(19)
@@ -342,6 +350,16 @@ model Guild {
     workingHours      Json         @default("[\"UTC\", [\"00:00\",\"23:59\"], [\"00:00\",\"23:59\"], [\"00:00\",\"23:59\"], [\"00:00\",\"23:59\"], [\"00:00\",\"23:59\"], [\"00:00\",\"23:59\"], [\"00:00\",\"23:59\"]]")
 
     @@map("guilds")
+}
+
+model GuildFooterIcon {
+    contentType String   @db.VarChar(32)
+    data        Bytes
+    guild       Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+    guildId     String   @id @db.VarChar(19)
+    updatedAt   DateTime @updatedAt
+
+    @@map("guildFooterIcons")
 }
 
 model Panel {
