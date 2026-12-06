@@ -21,6 +21,7 @@ repeating it.
 | [Channel-name emoji](#priorities-and-channel-name-emoji) | Configurable per state and priority, per category | — |
 | [Waiting-on-staff status](#waiting-on-staff) | Tracks whether a ticket is waiting on staff or on its author | — |
 | [Automations](#automations) | A visual rule builder: 15 triggers, 13 actions, conditions, cron | — |
+| [Plugins](#plugins) | Code-level extensions that add automation steps and react to events | None |
 | [Panels](#panels-and-the-block-editor) | Multiple ticket panels per server, edited visually | Partial |
 | [Block editor](#panels-and-the-block-editor) | Compose Discord Components V2 messages without JSON | — |
 | [Settings dashboard](#the-dashboard) | In-repo, not a separate deployment | Separate repo |
@@ -104,6 +105,14 @@ runtime.
   triggers backed by Temporal schedules rather than an in-process timer.
 
 Runs are recorded, so a rule that misfires can be inspected after the fact.
+
+### Plugins
+
+An operator can install plugins: folders in the data directory, each listed in
+`config.yml` with the permissions it is granted. A plugin adds triggers,
+conditions and actions that appear in the automation editor beside the built-in
+ones, hears bot events, and keeps its own data per server. It runs inside the
+bot's process, so it is for code you trust. See [docs/plugins.md](docs/plugins.md).
 
 ## The dashboard
 
