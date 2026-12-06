@@ -24,6 +24,7 @@
  */
 
 const { Prisma } = require('@prisma/client');
+const { withTeamRoles } = require('../teams');
 
 /**
  * The channel-name emoji for each priority.
@@ -257,6 +258,11 @@ function resolveCategory(category, guild = category?.guild) {
 			resolved[field] = isSet(value) ? value : builtin();
 		}
 	}
+	// A named team's roles count as staff in the category, on top of whatever
+	// `staffRoles` resolved to. Not an inheritable field: the team is joined in
+	// by whoever loads the category (`include: { team: true }`), and a row without
+	// one resolves exactly as it always did.
+	if (category.team) resolved.staffRoles = withTeamRoles(resolved.staffRoles, category.team);
 	return resolved;
 }
 
