@@ -1,5 +1,6 @@
 const { expose } = require('threads/worker');
 const { encrypt } = require('../crypto');
+const { buildTicketCreate } = require('../importers/payload');
 const {
 	ARCHIVED_CHANNEL_FIELDS,
 	ARCHIVED_MESSAGE_FIELDS,
@@ -13,6 +14,20 @@ const {
 } = require('../schemas/importable');
 
 expose({
+	/**
+	 * Turn one ticket read from another bot's export into a Prisma create
+	 * payload. See `importers/payload.js`; this only moves the encryption off the
+	 * main thread.
+	 */
+	importForeignTicket(stringified, guildId, categoryId, number) {
+		return buildTicketCreate(JSON.parse(stringified), {
+			categoryId,
+			encrypt,
+			guildId,
+			number,
+		});
+	},
+
 	/**
 	 * Turn one line of an archive's `tickets.jsonl` into a Prisma create payload.
 	 *
