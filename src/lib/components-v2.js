@@ -93,6 +93,16 @@ const BLOCK_TYPES = {
 };
 
 /**
+ * What a stored template is checked against: the union of every context, since
+ * it may come from any of them. Whether it fits where it is applied is checked
+ * again against that context's own kind. Kept out of {@link BLOCK_TYPES} because
+ * it is not a context an author can pick, and the editor mirrors that table.
+ */
+const TEMPLATE_KIND = 'template';
+const TEMPLATE_BLOCKS = [...STATIC_BLOCKS, 'select', 'mentions', 'answers', 'controls'];
+const TEMPLATE_BUTTONS = ['ticket', 'link', 'automation'];
+
+/**
  * Which button kinds may appear in which context. A separate table from
  * {@link BLOCK_TYPES} because the two axes are genuinely independent: `dm` and
  * `ephemeral` share a block set but not a button set, and `panel` and `opening`
@@ -541,14 +551,16 @@ const membership = collection => {
  *
  * @param {object} layout
  * @param {object} [opts]
- * @param {'panel'|'opening'|'message'|'ephemeral'|'dm'} [opts.kind]
+ * @param {'panel'|'opening'|'message'|'ephemeral'|'dm'|'closeRequest'|'template'} [opts.kind]
  * @param {Set<number>|Map<number, any>|number[]} [opts.categoryIds]
  * @param {Set<string>|Map<string, any>|string[]} [opts.automationKeys]
  * @param {string[]|Set<string>} [opts.buttonNodeIds] `trigger.button.pressed`
  *   nodes in the graph being saved, which a button may continue by id.
+ * @param {boolean} [opts.partial] the layout is a piece of a message still being
+ *   composed, so the panel's "needs a ticket button or select" rule is skipped.
  */
 const validateLayout = (layout, {
-	automationKeys = null, buttonNodeIds = null, categoryIds = null, kind = 'panel',
+	automationKeys = null, buttonNodeIds = null, categoryIds = null, kind = 'panel', partial = false,
 } = {}) => {
 	const errors = [];
 	const push = (path, code, message) => errors.push({
@@ -559,7 +571,7 @@ const validateLayout = (layout, {
 	const knownCategory = membership(categoryIds);
 	const knownAutomation = membership(automationKeys);
 	const knownNode = membership(buttonNodeIds);
-	const allowedButtons = BUTTON_KINDS[kind] ?? BUTTON_KINDS.panel;
+	const allowedButtons = kind === TEMPLATE_KIND ? TEMPLATE_BUTTONS : BUTTON_KINDS[kind] ?? BUTTON_KINDS.panel;
 	const allowsNodeTargets = NODE_TARGET_KINDS.includes(kind);
 
 	if (!layout || typeof layout !== 'object') {
@@ -589,7 +601,7 @@ const validateLayout = (layout, {
 		push('blocks', 'too_many', `A layout may have at most ${LIMITS.topBlocks} top-level blocks`);
 	}
 
-	const allowed = BLOCK_TYPES[kind] ?? BLOCK_TYPES.panel;
+	const allowed = kind === TEMPLATE_KIND ? TEMPLATE_BLOCKS : BLOCK_TYPES[kind] ?? BLOCK_TYPES.panel;
 	let entryPoints = 0;
 
 	const url = (value, path) => {
@@ -774,7 +786,7 @@ const validateLayout = (layout, {
 
 	layout.blocks.forEach((block, i) => validateBlock(block, `blocks[${i}]`, { nested: false }));
 
-	if (kind === 'panel' && entryPoints === 0) {
+	if (kind === 'panel' && !partial && entryPoints === 0) {
 		push('blocks', 'no_entry_point', 'A panel needs at least one ticket button or select menu');
 	}
 
@@ -1230,6 +1242,7 @@ module.exports = {
 	LIMITS,
 	LayoutError,
 	NODE_TARGET_KINDS,
+	TEMPLATE_KIND,
 	buildMessage,
 	collectLayoutButtons,
 	countComponents,
