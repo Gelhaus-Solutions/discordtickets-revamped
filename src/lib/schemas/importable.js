@@ -34,7 +34,6 @@ const GUILD_SETTINGS_FIELDS = [
 	'autoTag',
 	'awaitingStaffEmoji',
 	'blockedRoles',
-	'blocklist',
 	'channelName',
 	'claimedEmoji',
 	'claimButton',
@@ -133,6 +132,36 @@ const QUESTION_FIELDS = [
 	'style',
 	'type',
 	'value',
+];
+
+// The ids are the exporting instance's and are never imported: teams get new
+// ones and categories are re-pointed at them by name.
+const TEAM_FIELDS = [
+	'description',
+	'name',
+	'roleIds',
+];
+
+// `reason` travels as plain text and is encrypted on the way in.
+const BLOCKLIST_ENTRY_FIELDS = [
+	'addedById',
+	'createdAt',
+	'expiresAt',
+	'reason',
+	'removedAt',
+	'removedById',
+	'targetId',
+	'targetType',
+];
+
+// `content` travels as plain text and is encrypted on the way in.
+const NOTE_FIELDS = [
+	'authorId',
+	'content',
+	'createdAt',
+	'ticketId',
+	'updatedAt',
+	'userId',
 ];
 
 const TAG_FIELDS = [
@@ -267,14 +296,17 @@ module.exports = {
 	ARCHIVED_MESSAGE_FIELDS,
 	ARCHIVED_ROLE_FIELDS,
 	ARCHIVED_USER_FIELDS,
+	BLOCKLIST_ENTRY_FIELDS,
 	CATEGORY_FIELDS,
 	FEEDBACK_ANSWER_FIELDS,
 	FEEDBACK_FIELDS,
 	GUILD_FIELDS,
 	GUILD_SETTINGS_FIELDS,
+	NOTE_FIELDS,
 	QUESTION_ANSWER_FIELDS,
 	QUESTION_FIELDS,
 	TAG_FIELDS,
+	TEAM_FIELDS,
 	TICKET_FIELDS,
 	pick,
 };

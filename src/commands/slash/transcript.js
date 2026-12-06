@@ -148,7 +148,7 @@ module.exports = class TranscriptSlashCommand extends SlashCommand {
 				},
 				archivedRoles: true,
 				archivedUsers: true,
-				category: true,
+				category: { include: { team: true } },
 				claimedBy: true,
 				closedBy: true,
 				createdBy: true,

@@ -5,6 +5,7 @@ const {
 	MessageFlags,
 } = require('discord.js');
 const { isStaff } = require('../../lib/users');
+const { withTeamRoles } = require('../../lib/teams');
 const ExtendedEmbedBuilder = require('../../lib/embed');
 const { pools } = require('../../lib/threads');
 
@@ -84,6 +85,7 @@ module.exports = class TicketsSlashCommand extends SlashCommand {
 						select: {
 							id: true,
 							staffRoles: true,
+							team: { select: { roleIds: true } },
 						},
 					},
 					staffRoles: true,
@@ -96,7 +98,7 @@ module.exports = class TicketsSlashCommand extends SlashCommand {
 					interaction.member.permissions.has(PermissionsBitField.Flags.ManageGuild)
 				)
 					? categories
-					: categories.filter(c => (c.staffRoles ?? guildStaffRoles ?? []).some(id => interaction.member.roles.cache.has(id)))
+					: categories.filter(c => withTeamRoles(c.staffRoles ?? guildStaffRoles ?? [], c.team).some(id => interaction.member.roles.cache.has(id)))
 			)
 				.map(c => c.id);
 			base_filter = {

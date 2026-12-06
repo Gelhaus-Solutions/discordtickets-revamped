@@ -1,3 +1,4 @@
+const { withTeamRoles } = require('./teams');
 const {
 	ApplicationCommandPermissionType,
 	PermissionsBitField,
@@ -28,7 +29,12 @@ const updateStaffRoles = async guild => {
 		categories, staffRoles: guildDefault,
 	} = await guild.client.prisma.guild.findUnique({
 		select: {
-			categories: { select: { staffRoles: true } },
+			categories: {
+				select: {
+					staffRoles: true,
+					team: { select: { roleIds: true } },
+				},
+			},
 			staffRoles: true,
 		},
 		where: { id: guild.id },
@@ -37,7 +43,7 @@ const updateStaffRoles = async guild => {
 	const staffRoles = [
 		...new Set(
 			categories.reduce((acc, c) => {
-				acc.push(...(c.staffRoles ?? fallback));
+				acc.push(...withTeamRoles(c.staffRoles ?? fallback, c.team));
 				return acc;
 			}, []),
 		),

@@ -68,6 +68,7 @@ const { logTicketEvent } = require('../logging');
 const { recordTicket } = require('../metrics');
 const { purgeExpiredTranscripts } = require('./retention');
 const { isStaff } = require('../users');
+const { findBlock } = require('../blocklist');
 const {
 	CATEGORY_JSON_NULLABLE,
 	GUILD_JSON_NULLABLE,
@@ -89,6 +90,9 @@ const {
 	GUILD_FIELDS,
 	QUESTION_FIELDS,
 	TAG_FIELDS,
+	TEAM_FIELDS,
+	BLOCKLIST_ENTRY_FIELDS,
+	NOTE_FIELDS,
 	pick,
 } = require('../schemas/importable');
 
@@ -159,6 +163,8 @@ module.exports = class TicketManager {
 				include: {
 					guild: true,
 					questions: { orderBy: { order: 'asc' } },
+					// Its roles count as staff; `resolveCategory` joins them in.
+					team: true,
 				},
 				where: { id: categoryId },
 			});
@@ -201,7 +207,7 @@ module.exports = class TicketManager {
 		if (!ticket || force) {
 			ticket = await this.client.prisma.ticket.findUnique({
 				include: {
-					category: true,
+					category: { include: { team: true } },
 					feedback: true,
 					guild: true,
 				},
@@ -391,10 +397,15 @@ module.exports = class TicketManager {
 			flags: MessageFlags.Ephemeral,
 		});
 
-		if (category.guild.blocklist.length !== 0) {
-			const blocked = category.guild.blocklist.some(r => member.roles.cache.has(r));
-			if (blocked) return await sendError('blocked');
-		}
+		// The guild blocklist: a block on the member or on any of their roles. A
+		// lapsed or lifted entry no longer matches, which `findBlock` sees to in
+		// the query, so there is nothing to sweep.
+		const block = await findBlock(this.client, {
+			guildId: guild.id,
+			roleIds: member.roles.cache.keys(),
+			userId: member.id,
+		});
+		if (block) return await sendError('blocked');
 
 		// The per-category deny list, alongside the guild-wide one above and for
 		// the same reason: it is checked *before* the staff bypass and before
@@ -1962,12 +1973,36 @@ module.exports = class TicketManager {
 
 		const settings = await client.prisma.guild.findUnique({
 			include: {
+				blocklistEntries: true,
 				categories: { include: { questions: true } },
+				notes: true,
 				tags: true,
+				teams: true,
 			},
 			where: { id: guildId },
 		});
 		if (!settings) throw new Error(`Guild ${guildId} does not exist in the database`);
+
+		// Free text that is encrypted in the database travels as plain text, like
+		// the archived messages beside it, and is encrypted again on import with
+		// the importing instance's key.
+		const decryptText = value => (value ? crypto.queue(w => w.decrypt(value)) : null);
+		settings.blocklistEntries = await Promise.all(settings.blocklistEntries.map(async ({
+			guildId: _guildId, id: _id, ...entry
+		}) => ({
+			...entry,
+			reason: await decryptText(entry.reason),
+		})));
+		settings.notes = await Promise.all(settings.notes.map(async ({
+			guildId: _guildId, id: _id, ...note
+		}) => ({
+			...note,
+			content: await decryptText(note.content),
+		})));
+		// Team and category ids are kept: the importer maps them to the new ones.
+		settings.teams = settings.teams.map(({
+			guildId: _guildId, ...team
+		}) => team);
 
 		delete settings.id;
 		settings.categories = settings.categories.map(c => {
@@ -2166,8 +2201,36 @@ module.exports = class TicketManager {
 		// answers and message history — to the importing guild. Every payload is
 		// rebuilt from an explicit column list instead, and an unrecognised key
 		// aborts the import rather than being dropped silently.
-		const guildData = pick(settings, GUILD_FIELDS, 'guild setting', ['categories', 'createdAt', 'id', 'tags']);
+		const guildData = pick(settings, GUILD_FIELDS, 'guild setting', [
+			// An archive from before the blocklist had a table carries the plain
+			// array; newer ones carry the entries. Both are handled below.
+			'blocklist',
+			'blocklistEntries',
+			'categories',
+			'createdAt',
+			'id',
+			'notes',
+			'tags',
+			'teams',
+		]);
 		const tagData = (settings.tags ?? []).map(tag => pick(tag, TAG_FIELDS, 'tag', ['createdAt', 'guildId', 'id']));
+		const teamsData = (settings.teams ?? []).map(team => pick(team, TEAM_FIELDS, 'team', ['createdAt', 'guildId', 'id']));
+		const blocklistData = await Promise.all([
+			// The old array: active, no reason, nobody to credit.
+			...(Array.isArray(settings.blocklist) ? settings.blocklist : [])
+				.filter(id => typeof id === 'string' && /^\d{17,19}$/.test(id))
+				.map(async targetId => ({ targetId })),
+			...(settings.blocklistEntries ?? []).map(async entry => {
+				const row = pick(entry, BLOCKLIST_ENTRY_FIELDS, 'blocklist entry', ['guildId', 'id']);
+				row.reason = row.reason ? await crypto.queue(w => w.encrypt(row.reason)) : null;
+				return row;
+			}),
+		]);
+		const notesData = await Promise.all((settings.notes ?? []).map(async note => {
+			const row = pick(note, NOTE_FIELDS, 'note', ['guildId', 'id']);
+			row.content = await crypto.queue(w => w.encrypt(row.content ?? ''));
+			return row;
+		}));
 
 		// Read before the delete below cascades these rows away, so the stored
 		// transcripts they point at can be cleaned up afterwards.
@@ -2193,8 +2256,10 @@ module.exports = class TicketManager {
 					// nulls for them, and a bare null on a Json column stores the
 					// JSON `null` literal rather than SQL NULL.
 					...dbNulls(guildData, GUILD_JSON_NULLABLE),
+					blocklistEntries: { createMany: { data: blocklistData } },
 					id: guildId,
 					tags: { createMany: { data: tagData } },
+					teams: { createMany: { data: teamsData } },
 				},
 				// select ID so it doesn't return everything else
 				select: { id: true },
@@ -2217,7 +2282,7 @@ module.exports = class TicketManager {
 						// field exports it as null, and null on a Json column has to
 						// be `Prisma.DbNull` to become a real SQL NULL.
 						...dbNulls(
-							pick(category, CATEGORY_FIELDS, 'category', ['backupCategoryId', 'createdAt', 'guildId', 'id', 'questions']),
+							pick(category, CATEGORY_FIELDS, 'category', ['backupCategoryId', 'createdAt', 'guildId', 'id', 'questions', 'teamId']),
 							CATEGORY_JSON_NULLABLE,
 						),
 						guild: { connect: { id: guildId } },
@@ -2245,6 +2310,31 @@ module.exports = class TicketManager {
 		if (backupLinks.length) {
 			await client.prisma.$transaction(backupLinks.map(link => client.prisma.category.update({
 				data: { backupCategoryId: link.backupId },
+				select: { id: true },
+				where: { id: link.id },
+			})));
+			heartbeat();
+		}
+
+		// Teams get new ids too, and a category points at one. Matched by name,
+		// which is unique within a guild, because `createMany` returns no ids.
+		const teamIdsByName = new Map((await client.prisma.team.findMany({
+			select: {
+				id: true,
+				name: true,
+			},
+			where: { guildId },
+		})).map(team => [team.name, team.id]));
+		const exportedTeamName = new Map((settingsJSON.teams ?? []).map(team => [team.id, team.name]));
+		const teamLinks = settingsJSON.categories
+			.map((cat, idx) => ({
+				id: newCategories[idx].id,
+				teamId: teamIdsByName.get(exportedTeamName.get(cat.teamId)),
+			}))
+			.filter(link => link.teamId !== undefined);
+		if (teamLinks.length) {
+			await client.prisma.$transaction(teamLinks.map(link => client.prisma.category.update({
+				data: { teamId: link.teamId },
 				select: { id: true },
 				where: { id: link.id },
 			})));
@@ -2286,6 +2376,20 @@ module.exports = class TicketManager {
 
 		await client.prisma.$transaction(queries);
 		heartbeat();
+
+		// Notes last, because a note on a ticket points at the ticket. One whose
+		// ticket is not in this archive is dropped rather than failing the import.
+		const importedTicketIds = new Set(ticketsResolved.map(([ticket]) => ticket.id));
+		const notesToCreate = notesData.filter(note => !note.ticketId || importedTicketIds.has(note.ticketId));
+		if (notesToCreate.length > 0) {
+			await client.prisma.note.createMany({
+				data: notesToCreate.map(note => ({
+					...note,
+					guildId,
+				})),
+			});
+			heartbeat();
+		}
 
 		// Transcripts, for the tickets this import actually created.
 		//
