@@ -132,6 +132,22 @@ export interface ImportGuildInput {
 	/** Absolute path of the uploaded archive to import. */
 	archivePath: string;
 	requestedBy?: string | null;
+	/**
+	 * Another ticket bot's export (a key of `SOURCES` in `lib/importers`). Unset
+	 * is this bot's own archive, which replaces the guild; a source adds to it.
+	 */
+	source?: string;
+	/** Further archives of the same export, such as Tickets' transcripts. */
+	extraArchivePaths?: string[];
+}
+
+export interface ImportSummary {
+	imported: number;
+	skipped: number;
+	/** Categories created for the source's panels. */
+	categories: number;
+	/** Things in the source that were left out, one line each. */
+	warnings: string[];
 }
 
 export interface GenerateTranscriptInput {

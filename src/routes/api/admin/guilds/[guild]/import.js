@@ -4,6 +4,9 @@ const {
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const temporal = require('../../../../../lib/temporal');
+const {
+	SOURCES, isForeignSource,
+} = require('../../../../../lib/importers');
 
 function escapeHtml(str) {
 	if (str === null || str === undefined) return '';
@@ -29,19 +32,42 @@ module.exports.post = fastify => ({
 		const guild = client.guilds.cache.get(id);
 		const member = await guild.members.fetch(req.user.id);
 
-		client.log.info(`${member.user.username} is importing data to "${guild.name}"`);
+		// `?source=ticketsbot` reads another bot's export and adds to the server;
+		// without it the upload is this bot's own archive, which replaces it.
+		const { source } = req.query;
+		if (source !== undefined && !isForeignSource(source)) {
+			return res.code(400).send({
+				error: 'Bad Request',
+				message: `Unknown import source. Use one of: ${Object.keys(SOURCES).join(', ')}.`,
+				statusCode: 400,
+			});
+		}
 
-		const [zFile] = await req.saveRequestFiles({
+		client.log.info(`${member.user.username} is importing ${source ?? 'an archive'} to "${guild.name}"`);
+
+		const zFiles = await req.saveRequestFiles({
 			limits: {
 				fields: 1,
-				files: 1,
+				files: source ? SOURCES[source].archives : 1,
 			},
 		});
+		if (!zFiles.length) {
+			return res.code(400).send({
+				error: 'Bad Request',
+				message: 'No file was uploaded.',
+				statusCode: 400,
+			});
+		}
 
-		// Copy out of fastify's per-request temp dir so the archive outlives this
-		// request and survives a bot restart while the durable workflow runs.
-		const archivePath = join(tmpdir(), `tickets-import-${id}-${Date.now()}.zip`);
-		await copyFile(zFile.filepath, archivePath);
+		// Copy out of fastify's per-request temp dir so the archives outlive this
+		// request and survive a bot restart while the durable workflow runs.
+		const stamp = Date.now();
+		const archivePaths = [];
+		for (const [index, zFile] of zFiles.entries()) {
+			const archivePath = join(tmpdir(), `tickets-import-${id}-${stamp}-${index}.zip`);
+			await copyFile(zFile.filepath, archivePath);
+			archivePaths.push(archivePath);
+		}
 
 		res.raw.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
 
@@ -72,21 +98,28 @@ module.exports.post = fastify => ({
 			// Per-guild workflow id (`import-<id>`): Temporal rejects a concurrent
 			// import for the same guild.
 			const handle = await temporal.startImportGuild({
-				archivePath,
+				archivePath: archivePaths[0],
+				extraArchivePaths: archivePaths.slice(1),
 				guildId: id,
 				requestedBy: req.user.id,
+				source,
 			});
 			userLog.info('Importing settings, categories and tickets, this may take a while');
 			// Nothing else is written while the workflow runs, and a reverse proxy
 			// closes a response that stays silent past its read timeout (often 60
 			// seconds), cutting this log off while the import carries on.
+			let summary;
 			const keepAlive = setInterval(() => {
 				if (!res.raw.destroyed) res.raw.write('<!-- -->');
 			}, 15_000);
 			try {
-				await handle.result();
+				summary = await handle.result();
 			} finally {
 				clearInterval(keepAlive);
+			}
+			if (summary) {
+				for (const warning of summary.warnings) userLog.warn(warning);
+				userLog.info(`${summary.imported} tickets imported, ${summary.skipped} already here, ${summary.categories} categories added`);
 			}
 			userLog.success('(DONE) All data has been imported');
 		} catch (error) {
@@ -97,7 +130,7 @@ module.exports.post = fastify => ({
 				userLog.error(error);
 			}
 		} finally {
-			unlink(archivePath).catch(() => { });
+			for (const archivePath of archivePaths) unlink(archivePath).catch(() => { });
 			res.raw.end();
 		}
 	},

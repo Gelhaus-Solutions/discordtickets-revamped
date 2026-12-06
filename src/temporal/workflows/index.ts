@@ -34,6 +34,7 @@ import type {
 	ExportState,
 	GenerateTranscriptInput,
 	ImportGuildInput,
+	ImportSummary,
 	ReconfigureStaleInput,
 	ReopenState,
 	ReopenWindowInput,
@@ -510,8 +511,8 @@ export async function exportGuildWorkflow(input: ExportGuildInput): Promise<{ pa
 	return { path: input.outputPath };
 }
 
-export async function importGuildWorkflow(input: ImportGuildInput): Promise<void> {
-	await longActs.runGuildImport(input);
+export async function importGuildWorkflow(input: ImportGuildInput): Promise<ImportSummary | null> {
+	return longActs.runGuildImport(input);
 }
 
 export async function generateTranscriptWorkflow(input: GenerateTranscriptInput): Promise<{ ref: string | null }> {

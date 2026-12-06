@@ -14,6 +14,7 @@ import type {
 	CloseTicketInput,
 	ExportGuildInput,
 	ImportGuildInput,
+	ImportSummary,
 	StaleSweepResult,
 } from '../types';
 
@@ -377,12 +378,18 @@ export function makeActivities(deps: ActivityDeps) {
 			});
 		},
 
-		async runGuildImport(input: ImportGuildInput): Promise<void> {
-			await client.tickets.importGuildFromArchive(
-				input.guildId,
-				input.archivePath,
-				() => Context.current().heartbeat('import'),
-			);
+		async runGuildImport(input: ImportGuildInput): Promise<ImportSummary | null> {
+			const heartbeat = () => Context.current().heartbeat('import');
+			if (input.source) {
+				return client.tickets.importForeignArchive(
+					input.guildId,
+					input.source,
+					[input.archivePath, ...(input.extraArchivePaths ?? [])],
+					heartbeat,
+				);
+			}
+			await client.tickets.importGuildFromArchive(input.guildId, input.archivePath, heartbeat);
+			return null;
 		},
 
 		/**
