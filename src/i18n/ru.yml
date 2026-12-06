@@ -5,9 +5,6 @@ buttons:
   cancel:
     emoji: ➖
     text: Отмена
-  confirm_open:
-    emoji: ✅
-    text: Создать тикет
   close:
     emoji: ✖️
     text: Закрыть
@@ -284,8 +281,6 @@ dm:
       ticket: Тикет
       topic: Тема
     title: Ваш тикет закрыт
-  confirm_open:
-    title: Вы хотите открыть тикет со следующей темой?
 log:
   admin:
     description:
@@ -459,8 +454,6 @@ ticket:
 menus:
   category:
     placeholder: Выберите категорию тикета
-  guild:
-    placeholder: Выберите сервер
 modals:
   topic:
     label: Тема

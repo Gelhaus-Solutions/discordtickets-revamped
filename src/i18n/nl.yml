@@ -276,9 +276,6 @@ buttons:
   unclaim:
     emoji: ♻️
     text: Vrijgeven
-  confirm_open:
-    emoji: ✅
-    text: Maak een ticket
   create:
     emoji: 🎫
     text: Maak een ticket
@@ -493,10 +490,6 @@ dm:
       ticket: Ticket
       reason: Gesloten omdat
     title: Je ticket is gesloten
-  confirm_open:
-    title: Wil je een ticket openen met het volgende onderwerp?
 menus:
   category:
     placeholder: Selecteer een ticketcategorie
-  guild:
-    placeholder: Selecteer een server

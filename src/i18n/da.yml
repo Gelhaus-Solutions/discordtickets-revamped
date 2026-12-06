@@ -11,9 +11,6 @@ buttons:
   close:
     emoji: ✖️
     text: Afslut
-  confirm_open:
-    emoji: ✅
-    text: Lav sag
   create:
     emoji: 🎫
     text: Lav en sag
@@ -291,8 +288,6 @@ dm:
       ticket: Sag
       topic: Emne
     title: Din sag er blevet lukket
-  confirm_open:
-    title: Vil du åbne en sag med det følgende emne?
 log:
   admin:
     changes: Ændringer
@@ -338,8 +333,6 @@ log:
 menus:
   category:
     placeholder: Vælg en sagskategori
-  guild:
-    placeholder: Vælg en server
 misc:
   blocked:
     description: Du har ikke tilladelse til at oprette sager.

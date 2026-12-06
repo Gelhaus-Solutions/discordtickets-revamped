@@ -7,8 +7,6 @@ buttons:
     text: Ta over
   close:
     text: Lukk
-  confirm_open:
-    text: Lag ticket
   edit:
     text: Endre
   reject_close_request:

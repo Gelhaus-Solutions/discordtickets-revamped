@@ -23,9 +23,6 @@ buttons:
   close:
     emoji: ✖️
     text: 종료
-  confirm_open:
-    emoji: ✅
-    text: 티켓 만들기
 commands:
   message:
     create:
@@ -434,10 +431,6 @@ dm:
         value: '{timestamp} ({duration} 경과)'
       ticket: 티켓
       response: 답변 시간
-  confirm_open:
-    title: 이 주제로 티켓을 열까요?
 menus:
-  guild:
-    placeholder: 서버 선택
   category:
     placeholder: 티켓 카테고리 선택

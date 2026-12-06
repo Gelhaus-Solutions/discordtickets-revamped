@@ -244,9 +244,6 @@ buttons:
   reject_close_request:
     emoji: ✖️
     text: ปฏิเสธ
-  confirm_open:
-    text: สร้างห้องติดต่อ
-    emoji: ✅
   close:
     emoji: ✖️
     text: ปิด
@@ -314,8 +311,6 @@ dm:
       closed_by: ปิดโดย
       feedback: ความคิดเห็นของคุณ
     title: ห้องติดต่อของคุณถูกปิดแล้ว
-  confirm_open:
-    title: คุณต้องการเปิดห้องติดต่อในหัวข้อต่อไปนี้หรือไม่?
 misc:
   not_ticket:
     title: ❌ นี่ไม่ใช่ห้องติดต่อ
@@ -443,5 +438,3 @@ modals:
 menus:
   category:
     placeholder: เลือกหมวดหมู่ห้องติดต่อ
-  guild:
-    placeholder: เลือกเซิร์ฟเวอร์

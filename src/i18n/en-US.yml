@@ -11,9 +11,6 @@ buttons:
   close:
     emoji: ✖️
     text: Close
-  confirm_open:
-    emoji: ✅
-    text: Create ticket
   create:
     emoji: 🎫
     text: Create a ticket

@@ -14,9 +14,6 @@ buttons:
   confirm_close:
     emoji: ✖️
     text: Close it
-  confirm_open:
-    emoji: ✅
-    text: Create ticket
   create:
     emoji: 🎫
     text: Create a ticket
@@ -430,8 +427,6 @@ dm:
       ticket: Ticket
       topic: Topic
     title: Your ticket has been closed
-  confirm_open:
-    title: Do you want to open a ticket with the following topic?
 log:
   admin:
     changes: Changes
@@ -479,8 +474,6 @@ log:
 menus:
   category:
     placeholder: Select a ticket category
-  guild:
-    placeholder: Select a server
 misc:
   blocked:
     description: You are not allowed to create tickets.

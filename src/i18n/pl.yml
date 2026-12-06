@@ -17,9 +17,6 @@ buttons:
   edit:
     emoji: ✏️
     text: Edytuj
-  confirm_open:
-    emoji: ✅
-    text: Utwórz zgłoszenie
   unclaim:
     emoji: ♻️
     text: Zwolnij
@@ -266,8 +263,6 @@ dm:
       response: Czas odpowiedzi
       ticket: Zgłoszenie
     title: Twoje zgłoszenie zostało zamknięte
-  confirm_open:
-    title: Czy chcesz otworzyć zgłoszenie z następującym tematem?
 log:
   admin:
     changes: Zmiany
@@ -438,7 +433,5 @@ ticket:
   answers:
     no_value: '*Brak odpowiedzi*'
 menus:
-  guild:
-    placeholder: Wybierz serwer
   category:
     placeholder: Wybierz kategorię zgłoszenia

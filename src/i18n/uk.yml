@@ -11,9 +11,6 @@ buttons:
   close:
     emoji: ✖️
     text: Закрити
-  confirm_open:
-    emoji: ✅
-    text: Створити запит
   create:
     emoji: 🎫
     text: Створити запит
@@ -281,8 +278,6 @@ dm:
       ticket: Запит
       topic: Тема
     title: Ваш запит було закрито
-  confirm_open:
-    title: Хочете відкрити запит з наступною темою?
 log:
   admin:
     changes: Зміни
@@ -328,8 +323,6 @@ log:
 menus:
   category:
     placeholder: Виберіть категорію запиту
-  guild:
-    placeholder: Виберіть сервер
 misc:
   blocked:
     description: Вам заборонено створювати запити.

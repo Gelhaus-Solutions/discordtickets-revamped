@@ -11,9 +11,6 @@ buttons:
   close:
     emoji: ✖️
     text: Đóng
-  confirm_open:
-    emoji: ✅
-    text: Tạo ticket
   create:
     emoji: 🎫
     text: Tạo ticket hỗ trợ
@@ -299,8 +296,6 @@ dm:
       ticket: Ticket
       topic: Topic
     title: Ticket của bạn đã được đóng
-  confirm_open:
-    title: Bạn có muốn mở phiếu với chủ đề sau không?
 log:
   admin:
     changes: Thay đổi
@@ -346,8 +341,6 @@ log:
 menus:
   category:
     placeholder: Chọn loại ticket
-  guild:
-    placeholder: Chọn một máy chủ
 misc:
   blocked:
     description: Bạn không được phép tạo ticket.

@@ -11,9 +11,6 @@ buttons:
   close:
     emoji: ✖️
     text: Kapat
-  confirm_open:
-    emoji: ✅
-    text: Talebi oluştur
   create:
     emoji: 🎫
     text: Talep oluştur
@@ -272,8 +269,6 @@ dm:
       ticket: Talep
       topic: Konu
     title: Talebiniz kapatıldı
-  confirm_open:
-    title: Aşağıdaki konu ile bir talep açmak ister misiniz?
 log:
   admin:
     changes: Changes
@@ -319,8 +314,6 @@ log:
 menus:
   category:
     placeholder: Bir talep kategorisi seçin
-  guild:
-    placeholder: Bir sunucu seç
 misc:
   blocked:
     description: Talep oluşturmanıza izin verilmiyor.

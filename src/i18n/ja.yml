@@ -11,9 +11,6 @@ buttons:
   close:
     emoji: ✖️
     text: クローズ
-  confirm_open:
-    emoji: ✅
-    text: チケットを作成
   edit:
     emoji: ✏️
     text: 編集

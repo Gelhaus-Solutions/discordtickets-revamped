@@ -147,9 +147,6 @@ buttons:
   cancel:
     text: Peruuta
     emoji: ✖️
-  confirm_open:
-    text: Luo tiketti
-    emoji: ✅
   create:
     emoji: 🎫
     text: Luo tiketti

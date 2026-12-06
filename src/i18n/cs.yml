@@ -17,9 +17,6 @@ buttons:
   close:
     emoji: ✖️
     text: Zavřít
-  confirm_open:
-    emoji: ✅
-    text: Vytvořit ticket
   reject_close_request:
     emoji: ✖️
     text: Zrušit
@@ -274,8 +271,6 @@ dm:
       reason: Zavřené, protože
       response: Doba odezvy
       topic: Téma
-  confirm_open:
-    title: Chcete otevřít ticket s následujícím tématem?
 log:
   admin:
     changes: Změny
@@ -321,8 +316,6 @@ log:
 menus:
   category:
     placeholder: Vyber kategorii ticketů
-  guild:
-    placeholder: Vyber server
 misc:
   blocked:
     description: Nemáš právo vytvářet tickety.

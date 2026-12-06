@@ -8,9 +8,6 @@ buttons:
   claim:
     emoji: 🙌
     text: Gör anspråk på
-  confirm_open:
-    emoji: ✅
-    text: Skapa ett ärende
   reject_close_request:
     emoji: ✖️
     text: Neka
@@ -193,8 +190,6 @@ misc:
   cooldown:
     title: ❌ Vänligen vänta
 menus:
-  guild:
-    placeholder: Välj en server
 dm:
   closed:
     fields:

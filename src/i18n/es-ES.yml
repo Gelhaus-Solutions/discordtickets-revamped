@@ -229,9 +229,6 @@ commands:
         description: Solo los miembros del staff pueden abrir tickets para otros usuarios.
         title: ❌ Error
 buttons:
-  confirm_open:
-    text: Crear ticket
-    emoji: ✅
   accept_close_request:
     text: Aceptar
     emoji: ✅
@@ -442,13 +439,9 @@ dm:
       ticket: Ticket
       topic: Tema
     title: Se ha cerrado tu ticket
-  confirm_open:
-    title: ¿Te gustaría abrir un ticket y discutir el siguiente tema?
 menus:
   category:
     placeholder: Elige una categoría para el ticket
-  guild:
-    placeholder: Seleccione un servidor
 modals:
   feedback:
     comment:

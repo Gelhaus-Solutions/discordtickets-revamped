@@ -11,9 +11,6 @@ buttons:
   close:
     emoji: ✖️
     text: Închide
-  confirm_open:
-    emoji: ✅
-    text: Deschide un tichet
   create:
     emoji: 🎫
     text: Deschide un tichet
@@ -273,8 +270,6 @@ dm:
       ticket: Tichet
       topic: Subiect
     title: Tichetul tău a fost închis
-  confirm_open:
-    title: Vrei să deschizi un tichet cu următorul subiect?
 log:
   admin:
     changes: Modificări
@@ -320,8 +315,6 @@ log:
 menus:
   category:
     placeholder: Selectați o categorie de tichet
-  guild:
-    placeholder: Selectați un server
 misc:
   blocked:
     description: Nu aveți voie să creați tichete.

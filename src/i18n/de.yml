@@ -14,9 +14,6 @@ buttons:
   claim:
     emoji: 🙌
     text: Übernehmen
-  confirm_open:
-    emoji: ✅
-    text: Ticket erstellen
   reject_close_request:
     emoji: ✖️
     text: Ablehnen
@@ -335,8 +332,6 @@ log:
 menus:
   category:
     placeholder: Wähle eine Ticketkategorie
-  guild:
-    placeholder: Wähle einen Server
 misc:
   blocked:
     title: ❌ Gesperrt
@@ -502,5 +497,3 @@ dm:
       response: Antwort-Zeit
       ticket: Ticket
       topic: Thema
-  confirm_open:
-    title: Möchtest du ein Ticket mit dem folgendem Thema eröffnen?

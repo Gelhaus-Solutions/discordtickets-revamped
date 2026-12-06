@@ -14,9 +14,6 @@ buttons:
   reject_close_request:
     emoji: ✖️
     text: Rejeter
-  confirm_open:
-    emoji: ✅
-    text: Créer un ticket
   create:
     text: Créer un ticket
     emoji: 🎫
@@ -402,8 +399,6 @@ dm:
       topic: Sujet
       reason: Raison de la clôture
       response: Temps de réponse
-  confirm_open:
-    title: Souhaitez-vous ouvrir un ticket avec le sujet suivant ?
 log:
   admin:
     changes: Modifications
@@ -449,5 +444,3 @@ log:
 menus:
   category:
     placeholder: Sélectionnez une catégorie de ticket
-  guild:
-    placeholder: Sélectionnez un serveur

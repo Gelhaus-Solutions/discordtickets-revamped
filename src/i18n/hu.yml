@@ -53,9 +53,6 @@ buttons:
   close:
     emoji: ✖️
     text: Bezárás
-  confirm_open:
-    text: Hibajegy létrehozása
-    emoji: ✅
   edit:
     text: Szerkesztés
     emoji: ✏️
@@ -311,8 +308,6 @@ dm:
       response: Válaszidő
       ticket: Hibajegy
       topic: Téma
-  confirm_open:
-    title: Létre szeretnél hozni egy hibajegyet a megadott témával?
 misc:
   blocked:
     title: ❌ Letiltva
@@ -377,8 +372,6 @@ misc:
 menus:
   category:
     placeholder: Kategória választása
-  guild:
-    placeholder: Szerver választása
 ticket:
   edited:
     description: A változtatások mentésre kerültek.

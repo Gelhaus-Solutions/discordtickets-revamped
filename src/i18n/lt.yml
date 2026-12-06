@@ -1,7 +1,4 @@
 buttons:
-  confirm_open:
-    text: Sukurti bilietą
-    emoji: ✅
   create:
     emoji: 🎫
     text: Sukurti bilietą
@@ -437,13 +434,9 @@ dm:
       ticket: Bilietas
       topic: Tema
     title: Jūsų bilietas buvo uždarytas
-  confirm_open:
-    title: Ar norite atidaryti bilietą šia tema?
 menus:
   category:
     placeholder: Pasirinkite bilieto kategoriją
-  guild:
-    placeholder: Pasirinkite serverį
 modals:
   feedback:
     comment:
