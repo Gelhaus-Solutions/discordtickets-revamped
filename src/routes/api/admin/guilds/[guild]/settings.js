@@ -9,6 +9,10 @@ const {
 	guildDefaults,
 } = require('../../../../../lib/settings/inheritance');
 const { updateStaffRoles } = require('../../../../../lib/users');
+const {
+	FOOTER_ICONS,
+	FOOTER_TEXT_MAX,
+} = require('../../../../../lib/footer');
 const { isValidChannelEmoji } = require('../../../../../lib/emoji');
 const {
 	QuestionError,
@@ -115,6 +119,14 @@ function validateJsonFields(data) {
 		if (!Number.isInteger(data[field]) || data[field] < 0) {
 			throw new Error(`${field} must be a non-negative whole number, or null for no server default.`);
 		}
+	}
+
+	if ('footer' in data && data.footer !== null && (typeof data.footer !== 'string' || data.footer.length > FOOTER_TEXT_MAX)) {
+		throw new Error(`footer must be text of at most ${FOOTER_TEXT_MAX} characters.`);
+	}
+
+	if ('footerIcon' in data && !FOOTER_ICONS.includes(data.footerIcon)) {
+		throw new Error(`footerIcon must be one of: ${FOOTER_ICONS.join(', ')}.`);
 	}
 
 	if ('channelName' in data && data.channelName !== null && typeof data.channelName !== 'string') {

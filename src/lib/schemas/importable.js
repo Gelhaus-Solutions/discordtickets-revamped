@@ -47,6 +47,7 @@ const GUILD_SETTINGS_FIELDS = [
 	'errorColour',
 	'feedbackQuestions',
 	'footer',
+	'footerIcon',
 	'locale',
 	'logChannel',
 	'memberLimit',
