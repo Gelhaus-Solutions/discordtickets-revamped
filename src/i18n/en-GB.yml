@@ -339,6 +339,106 @@ commands:
         set:
           description: Members must now wait {duration} between messages in this ticket.
           title: ✅ Slow mode set
+    blocklist:
+      add:
+        description: Stop a member or role from opening tickets
+        duplicate:
+          description: That member or role is already blocked.
+          title: ❌ Already blocked
+        success:
+          description: "{target} can no longer open tickets."
+          description_until: "{target} can no longer open tickets until {until}."
+          title: ✅ Blocked
+      description: Manage who is blocked from opening tickets
+      invalid_target:
+        description: You cannot block yourself, the bot or @everyone.
+        title: ❌ Error
+      invalid:
+        title: ❌ Error
+      list:
+        description: Show who is blocked
+        empty:
+          description: Nobody is blocked.
+          title: Blocklist
+        expired: expired {when}
+        lifted: lifted {when}
+        lifted_by: lifted {when} by {by}
+        line: "{target}, by {by} {when}{reason}"
+        until: until {when}
+        title: Blocklist
+      name: blocklist
+      not_found:
+        description: That member or role is not blocked.
+        title: ❌ Not blocked
+      not_staff:
+        description: Only staff members can change the blocklist.
+        title: ❌ Error
+      options:
+        duration:
+          description: How long the block lasts, e.g. 12h or 7d. Leave out for no end.
+          name: duration
+        history:
+          description: Include lifted and expired blocks
+          name: history
+        reason:
+          description: Why they are blocked
+          name: reason
+        target:
+          description: The member or role
+          name: target
+      remove:
+        description: Let a member or role open tickets again
+        success:
+          description: "{target} can open tickets again."
+          title: ✅ Unblocked
+    note:
+      add:
+        description: Add a staff note to a member or to this ticket
+        success:
+          description: Added note #{id}.
+          title: ✅ Note added
+      delete:
+        description: Delete a note
+        success:
+          description: Deleted note #{id}.
+          title: ✅ Note deleted
+      description: Staff notes on members and tickets
+      edit:
+        description: Change a note
+        success:
+          description: Changed note #{id}.
+          title: ✅ Note changed
+      error:
+        title: ❌ Error
+      list:
+        description: Show the notes on a member or on this ticket
+        edited: (edited)
+        empty:
+          description: There are no notes yet.
+          title: Notes
+        member:
+          title: Notes on {member}
+        ticket:
+          title: Notes on this ticket
+        ticket_member:
+          title: Notes on the member who opened it
+      name: note
+      not_staff:
+        description: Only staff members can use notes.
+        title: ❌ Error
+      not_ticket:
+        description: Name a member, or use this inside a ticket.
+        title: ❌ Error
+      options:
+        content:
+          description: The note
+          name: content
+        id:
+          description: The note number
+          name: id
+        member:
+          description: The member the note is about. Leave out inside a ticket to note the ticket.
+          name: member
     tag:
       description: Use a tag
       name: tag
@@ -439,20 +539,24 @@ log:
       joined: "{user} {verb} {targetType}"
       target:
         automation: an automation
+        blocklist: a blocklist entry
         category: a category
         panel: a panel
         question: a question
         settings: the settings
         tag: a tag
+        team: a team
     title:
       joined: "{targetType} {verb}"
       target:
         automation: Automation
+        blocklist: Blocklist entry
         category: Category
         panel: Panel
         question: Question
         settings: Settings
         tag: Tag
+        team: Team
     verb:
       create: created
       delete: deleted
