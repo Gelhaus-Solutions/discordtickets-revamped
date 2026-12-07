@@ -3,6 +3,7 @@ import fse from 'fs-extra';
 import ora from 'ora';
 import { PrismaClient } from '@prisma/client';
 import DTF from '@eartharoid/dtf';
+import dumpTables from './lib/dump.js';
 
 paths.loadEnv();
 
@@ -23,27 +24,9 @@ const prisma = new PrismaClient();
 
 spinner.succeed('Connected');
 
-// Order matters: restore.mjs replays these as createMany in list order, so a
-// model must come after anything it has a foreign key to. `panel` follows
-// `guild` for that reason.
-const models = [
-	'user',
-	'guild',
-	'panel',
-	'tag',
-	'category',
-	'question',
-	'ticket',
-	'feedback',
-	'questionAnswer',
-	'archivedChannel',
-	'archivedRole',
-	'archivedUser',
-	'archivedMessage',
-];
-
+// Every table, in the order restore writes them back: see scripts/lib/dump.js.
 const dump = await Promise.all(
-	models.map(async model => {
+	dumpTables.MODELS.map(async model => {
 		spinner = ora(`Exporting ${model}`).start();
 		const data = await prisma[model].findMany();
 		spinner.succeed(`Exported ${data.length} from ${model}`);
