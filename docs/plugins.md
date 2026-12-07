@@ -184,6 +184,9 @@ Keys use letters, digits and `_ . : / -`, up to 128 characters.
 
 Data lives in the bot's database, not in memory, so every process sees it. A
 server's data is deleted with the server. A plugin only reaches its own data.
+A server export carries it encrypted with the bot's `ENCRYPTION_KEY`, so the
+server's admins can neither read nor change it; importing on a bot with another
+key leaves it out.
 
 Limits: 64 KB per value and 1000 keys per server on a public bot; 1 MB and
 100,000 on a private one.
