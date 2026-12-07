@@ -76,6 +76,9 @@ const {
 } = require('../settings/inheritance');
 const { getWorkingHours } = require('../working-hours');
 const { emit } = require('../automations/dispatcher');
+const {
+	ENTRY: PLUGIN_ENTRY, PluginRows, exportLines: pluginLines, open: openPlugins, seal: sealPlugins, sealingKey,
+} = require('../plugins/archive');
 const { Collection } = require('discord.js');
 
 const { getSUID } = require('../logging');
@@ -2060,6 +2063,14 @@ module.exports = class TicketManager {
 		archive.append(guarded(Readable.from(icon.body)), { name: 'icon.png' });
 		archive.append(JSON.stringify(settings), { name: 'settings.json' });
 		archive.append(guarded(ticketsStream), { name: 'tickets.jsonl' });
+		// What the server's plugins keep for it, sealed: a plugin's data is its
+		// own, not the admins' who run the export.
+		const pluginKey = sealingKey();
+		if (pluginKey) {
+			archive.append(guarded(Readable.from(sealPlugins(pluginKey, pluginLines(client.prisma, guildId, heartbeat)))), { name: PLUGIN_ENTRY });
+		} else {
+			client.log.warn(`ENCRYPTION_KEY is not set, so the export of guild ${guildId} leaves out its plugin data`);
+		}
 
 		// Transcripts, as their own entries. They live outside the database, so
 		// an export without them is a guild whose entire ticket history reads as
@@ -2162,12 +2173,35 @@ module.exports = class TicketManager {
 		// create inputs accept nested relation operations, so
 		// `{ ...settings }` let an archive carry
 		// `tickets: { connect: [{ guildId_number: { guildId: "<other guild>", number: 1 } }] }`
-		// and reassign another guild's tickets — with their encrypted topics,
-		// answers and message history — to the importing guild. Every payload is
+		// and reassign another guild's tickets (with their encrypted topics,
+		// answers and message history) to the importing guild. Every payload is
 		// rebuilt from an explicit column list instead, and an unrecognised key
 		// aborts the import rather than being dropped silently.
 		const guildData = pick(settings, GUILD_FIELDS, 'guild setting', ['categories', 'createdAt', 'id', 'tags']);
 		const tagData = (settings.tags ?? []).map(tag => pick(tag, TAG_FIELDS, 'tag', ['createdAt', 'guildId', 'id']));
+
+		// Read and checked before the delete below: an archive whose plugin data
+		// is refused must not have cost the server its existing data. Without
+		// the entry, or where it does not open (sealed by an instance with
+		// another key, or altered), the server's plugin data goes with the
+		// delete, as everything else of the server does.
+		const pluginRows = new PluginRows(guildId);
+		const pluginsFile = files.find(f => f.path === PLUGIN_ENTRY);
+		if (pluginsFile) {
+			const pluginKey = sealingKey();
+			const plain = pluginKey && await openPlugins(pluginKey, pluginsFile.stream());
+			heartbeat();
+			if (plain) {
+				let number = 0;
+				const lines = createInterface({
+					crlfDelay: Infinity,
+					input: plain,
+				});
+				for await (const line of lines) pluginRows.add(line, ++number);
+			} else {
+				client.log.warn(`The plugin data in the archive does not open with this instance's ENCRYPTION_KEY, so guild ${guildId} is imported without it`);
+			}
+		}
 
 		// Read before the delete below cascades these rows away, so the stored
 		// transcripts they point at can be cleaned up afterwards.
@@ -2199,6 +2233,7 @@ module.exports = class TicketManager {
 				// select ID so it doesn't return everything else
 				select: { id: true },
 			}),
+			...pluginRows.batches().map(data => client.prisma.pluginData.createMany({ data })),
 		]);
 
 		// After the transaction, and best-effort: an orphan is tidied up by
@@ -2291,7 +2326,7 @@ module.exports = class TicketManager {
 		//
 		// The archive's filename is never used as a path. It is only a lookup of
 		// an id we have just created, and the storage key is rebuilt by
-		// `keyFor(id)` — so a crafted entry name cannot reach outside storage,
+		// `keyFor(id)`, so a crafted entry name cannot reach outside storage,
 		// and an entry for a ticket that is not ours is ignored rather than
 		// written. That is why `importable.js` can go on excluding
 		// `htmlTranscript` from the ticket payload outright: the reference is
@@ -2320,7 +2355,7 @@ module.exports = class TicketManager {
 			if (restored % 50 === 0) heartbeat();
 		}
 
-		client.log.success(`Imported ${settingsJSON.categories.length} categories, ${ticketsResolved.length} tickets and ${restored} transcripts into guild ${guildId}`);
+		client.log.success(`Imported ${settingsJSON.categories.length} categories, ${ticketsResolved.length} tickets, ${restored} transcripts and ${pluginRows.rows.length} plugin keys into guild ${guildId}`);
 	}
 
 	/**

@@ -14,7 +14,9 @@ const os = require('os');
 const path = require('path');
 const unzipper = require('unzipper');
 
+process.env.ENCRYPTION_KEY ||= 'k'.repeat(48);
 const TicketManager = require(path.join(__dirname, '..', 'src', 'lib', 'tickets', 'manager'));
+const plugins = require(path.join(__dirname, '..', 'src', 'lib', 'plugins', 'archive'));
 const { LocalStorage } = require(path.join(__dirname, '..', 'src', 'lib', 'storage', 'local'));
 
 let pass = 0;
@@ -79,6 +81,14 @@ function fakeClient(storage = local) {
 					tags: [],
 				}),
 			},
+			pluginData: {
+				findMany: async ({ where }) => (where.guildId === GUILD ? [{
+					key: 'count',
+					pluginId: 'counter',
+					scope: GUILD,
+					value: { v: 3 },
+				}] : []),
+			},
 			// The export's own ticket batches come back empty, so no worker
 			// thread is ever spawned; the transcript query gets STORED.
 			ticket: { findMany: async options => (options.select ? STORED : []) },
@@ -102,7 +112,7 @@ const run = (client, heartbeat = () => { }, signal) => {
 (async () => {
 	global.fetch = async () => icon();
 
-	await t('the archive holds settings, tickets and every transcript that exists', async () => {
+	await t('the archive holds settings, tickets, plugin data and every transcript that exists', async () => {
 		const {
 			client, logs,
 		} = fakeClient();
@@ -110,16 +120,40 @@ const run = (client, heartbeat = () => { }, signal) => {
 		const out = await run(client, () => beats++);
 		const zip = await unzipper.Open.file(out, { tailSize: 512 });
 		const entries = {};
-		for (const file of zip.files) entries[file.path] = (await file.buffer()).toString();
+		const raw = {};
+		for (const file of zip.files) raw[file.path] = await file.buffer();
+		for (const [name, body] of Object.entries(raw)) entries[name] = body.toString();
 		assert.deepStrictEqual(Object.keys(entries).sort(), [
-			'icon.png', 'settings.json', 'tickets.jsonl', 'transcripts/ta.html', 'transcripts/tb.html', 'transcripts/td.html',
+			'icon.png', 'plugins.sealed', 'settings.json', 'tickets.jsonl', 'transcripts/ta.html', 'transcripts/tb.html', 'transcripts/td.html',
 		]);
+		assert.ok(!entries['plugins.sealed'].includes('counter'), 'plugin data is sealed');
+		const plain = await plugins.open(plugins.sealingKey(), [raw['plugins.sealed']]);
+		const lines = [];
+		for await (const chunk of plain) lines.push(chunk);
+		assert.deepStrictEqual(Buffer.concat(lines).toString(), '{"key":"count","pluginId":"counter","value":{"v":3}}\n');
 		assert.strictEqual(entries['transcripts/ta.html'], '<p>a</p>');
 		assert.strictEqual(entries['transcripts/tb.html'], '<p>b</p>');
 		assert.strictEqual(entries['transcripts/td.html'], '<html>inline</html>');
 		assert.ok(beats > 0, 'heartbeats');
 		assert.ok(logs.some(([level, message, count]) => level === 'warn' && /missing from storage/.test(message) && count === 1), JSON.stringify(logs));
 		assert.ok(!logs.some(([, message]) => /Could not add/.test(message)), 'a missing transcript is counted, not warned about one by one');
+	});
+
+	await t('without ENCRYPTION_KEY the archive leaves plugin data out, and says so', async () => {
+		const {
+			client, logs,
+		} = fakeClient();
+		const key = process.env.ENCRYPTION_KEY;
+		delete process.env.ENCRYPTION_KEY;
+		let out;
+		try {
+			out = await run(client);
+		} finally {
+			process.env.ENCRYPTION_KEY = key;
+		}
+		const zip = await unzipper.Open.file(out, { tailSize: 512 });
+		assert.ok(!zip.files.some(file => file.path === 'plugins.sealed'));
+		assert.ok(logs.some(([level, message]) => level === 'warn' && /leaves out its plugin data/.test(message)), JSON.stringify(logs));
 	});
 
 	await t('transcripts are read one at a time, and other storage errors only warn', async () => {
