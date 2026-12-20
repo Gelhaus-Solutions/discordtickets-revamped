@@ -1,7 +1,8 @@
 <script>
 	import { preventDefault } from 'svelte/legacy';
 	import { page } from '$app/stores';
-	import { goto } from '$app/navigation';
+	import { goto, beforeNavigate } from '$app/navigation';
+	import { onMount, tick, untrack } from 'svelte';
 	import Required from '$components/Required.svelte';
 	import ErrorBox from '$components/ErrorBox.svelte';
 	import BlockEditor from '$components/BlockEditor/BlockEditor.svelte';
@@ -50,6 +51,32 @@
 
 	const missingEntryPoint = $derived(!hasEntryPoint(layout));
 
+	// Taken after the editors have mounted, because they may normalise the layout
+	// they are handed, and that is not an edit.
+	const snapshot = () => JSON.stringify({ channel, layout, name });
+	let saved = $state();
+	const modified = $derived(saved !== undefined && snapshot() !== saved);
+
+	onMount(() => {
+		tick().then(() => (saved = untrack(snapshot)));
+	});
+
+	beforeNavigate((navigation) => {
+		if (modified && !confirm('You have unsaved changes; are you sure you want to leave?')) {
+			navigation.cancel();
+		}
+	});
+
+	onMount(() => {
+		const handler = (event) => {
+			if (!modified) return;
+			event.preventDefault();
+			event.returnValue = '';
+		};
+		window.addEventListener('beforeunload', handler);
+		return () => window.removeEventListener('beforeunload', handler);
+	});
+
 	const submit = async () => {
 		try {
 			error = null;
@@ -69,6 +96,7 @@
 			});
 			const body = await response.json();
 			if (!response.ok) throw body;
+			saved = snapshot();
 			await goto(`/settings/${$page.params.guild}/panels`);
 		} catch (err) {
 			loading = false;
