@@ -4,7 +4,9 @@ const {
 } = require('discord.js');
 const ExtendedEmbedBuilder = require('../../lib/embed');
 const { isStaff } = require('../../lib/users');
-const { moveTicket } = require('../../lib/tickets/mutations');
+const {
+	categoryInGuild, moveTicket,
+} = require('../../lib/tickets/mutations');
 module.exports = class MoveSlashCommand extends SlashCommand {
 	constructor(client, options) {
 		const name = 'move';
@@ -83,6 +85,23 @@ module.exports = class MoveSlashCommand extends SlashCommand {
 
 		const newCategory = await client.prisma.category.findUnique({ where: { id: interaction.options.getInteger('category', true) } });
 
+		// The id is an integer typed into the option, so it can name a category that
+		// does not exist or one that belongs to another server.
+		const unknownCategory = () => interaction.editReply({
+			embeds: [
+				new ExtendedEmbedBuilder({
+					iconURL: interaction.guild.iconURL(),
+					text: ticket.guild.footer,
+				})
+					.setColor(ticket.guild.errorColour)
+					.setTitle(getMessage('misc.unknown_category.title'))
+					.setDescription(getMessage('misc.unknown_category.description')),
+			],
+			flags: MessageFlags.Ephemeral,
+		});
+
+		if (!categoryInGuild(newCategory, ticket.guildId)) return await unknownCategory();
+
 		// The reparent, the counter bookkeeping and the log all live in
 		// `mutations.js` so an automation can do the same without an interaction.
 		const moved = await moveTicket(client, {
@@ -91,7 +110,9 @@ module.exports = class MoveSlashCommand extends SlashCommand {
 			ticketId: ticket.id,
 		});
 
-		if (moved.reason === 'category_full') {
+		if (moved.reason === 'unknown_category') {
+			return await unknownCategory();
+		} else if (moved.reason === 'category_full') {
 			return await interaction.editReply({
 				embeds: [
 					new ExtendedEmbedBuilder({

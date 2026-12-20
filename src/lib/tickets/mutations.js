@@ -425,6 +425,22 @@ async function setSlowmode(client, {
 }
 
 /**
+ * Whether a category exists and belongs to this server.
+ *
+ * A category id is global, so one typed into `/move` or `/escalate` resolves
+ * whichever server owns it. Using it would hand the ticket, its counters and its
+ * staff roles to that server; callers answer "unknown category" for a miss,
+ * which says nothing about whether the id exists elsewhere.
+ *
+ * @param {object|null|undefined} category
+ * @param {string} guildId
+ * @returns {boolean}
+ */
+function categoryInGuild(category, guildId) {
+	return Boolean(category) && category.guildId === guildId;
+}
+
+/**
  * Move a ticket to another category, reparenting the channel and repairing the
  * in-memory counters.
  *
@@ -463,7 +479,7 @@ async function moveTicket(client, {
 	};
 
 	const newCategory = await client.tickets.getCategory(categoryId);
-	if (!newCategory) {
+	if (!categoryInGuild(newCategory, ticket.guildId)) {
 		return {
 			ok: false,
 			reason: 'unknown_category',
@@ -476,32 +492,12 @@ async function moveTicket(client, {
 
 	// Discord caps a category at 50 channels; moving into a full one fails at the
 	// API, so it is reported rather than attempted.
-	if (discordCategory?.children?.cache.size === 50) {
+	if (discordCategory?.children?.cache.size >= 50) {
 		return {
 			ok: false,
 			reason: 'category_full',
 		};
 	}
-
-	await client.prisma.ticket.update({
-		data: { category: { connect: { id: newCategory.id } } },
-		where: { id: ticket.id },
-	});
-
-	// The counters are in-memory and per-category, so a move has to hand the
-	// ticket over rather than let the old category keep counting it (#531).
-	const $counters = client.tickets.$count.categories;
-	$counters[newCategory.id] ??= {};
-	const $old = $counters[ticket.categoryId];
-	const $new = $counters[newCategory.id];
-	if ($old) {
-		$old.total--;
-		$old[ticket.createdById]--;
-	}
-	$new.total ||= 0;
-	$new.total++;
-	$new[ticket.createdById] ||= 0;
-	$new[ticket.createdById]++;
 
 	// The destination's emoji settings, so a move between two categories that
 	// differ only in their emojis still repaints the channel.
@@ -540,6 +536,28 @@ async function moveTicket(client, {
 			reason: `Moved by ${actorId ?? client.user.id}`,
 		});
 	}
+
+	// After the channel edit, so a Discord failure leaves the row where it was
+	// rather than pointing at a category the channel never moved into.
+	await client.prisma.ticket.update({
+		data: { category: { connect: { id: newCategory.id } } },
+		where: { id: ticket.id },
+	});
+
+	// The counters are in-memory and per-category, so a move has to hand the
+	// ticket over rather than let the old category keep counting it (#531).
+	const $counters = client.tickets.$count.categories;
+	$counters[newCategory.id] ??= {};
+	const $old = $counters[ticket.categoryId];
+	const $new = $counters[newCategory.id];
+	if ($old) {
+		$old.total--;
+		$old[ticket.createdById]--;
+	}
+	$new.total ||= 0;
+	$new.total++;
+	$new[ticket.createdById] ||= 0;
+	$new[ticket.createdById]++;
 
 	logTicketEvent(client, {
 		action: 'update',
@@ -1029,6 +1047,7 @@ module.exports = {
 	PARTICIPANT_ALLOW,
 	SLOWMODE_LIMIT,
 	addTicketMember,
+	categoryInGuild,
 	emojiSettingsFor,
 	ensureStaffChannel,
 	getEmoji,

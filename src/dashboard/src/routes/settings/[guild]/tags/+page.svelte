@@ -167,7 +167,7 @@
 {/if}
 <div class="m-2 mx-auto flex max-w-5xl flex-col-reverse gap-12 md:mt-8 lg:flex-row">
 	<div class="w-full">
-		<div class="grid grid-cols-1 gap-4">
+		<div class="flex flex-col gap-4">
 			<div>
 				<input
 					type="text"
@@ -236,7 +236,7 @@
 		<div class="rounded-xl bg-white p-4 shadow-sm dark:bg-slate-700">
 			<h3 class="text-center text-xl font-bold">Create a tag</h3>
 			<form onsubmit={preventDefault(() => create())} class="my-4 text-lg">
-				<div class="grid grid-cols-1 gap-2">
+				<div class="flex flex-col gap-2">
 					<TagInputs bind:tag={touch} />
 					<button
 						type="submit"

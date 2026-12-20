@@ -147,7 +147,7 @@
 				</div>
 				{#if expanded === q.id}
 					<div class="my-4 text-sm">
-						<div class="grid grid-cols-1 gap-3">
+						<div class="flex flex-col gap-3">
 							<div>
 								<label class="font-medium">
 									Type

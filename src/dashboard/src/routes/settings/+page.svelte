@@ -16,8 +16,8 @@
 
 <div class="grid grid-cols-1 gap-12 md:grid-cols-2">
 	<div class="text-center">
-		<div class="grid grid-cols-1 gap-8">
-			<div class="grid grid-cols-1 gap-4">
+		<div class="flex flex-col gap-8">
+			<div class="flex flex-col gap-4">
 				{#if good.length === 0}
 					<div class="my-4">
 						<h3 class="text-xl font-semibold">Add your bot to a guild to get started</h3>

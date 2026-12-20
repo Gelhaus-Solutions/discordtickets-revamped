@@ -420,7 +420,7 @@
 		</p>
 	</div>
 	<form onsubmit={preventDefault(() => submit())} onchange={() => (modified = true)}>
-		<div class="my-4 grid grid-cols-1 gap-8">
+		<div class="my-4 flex flex-col gap-8">
 			<div>
 				<label class="font-medium">
 					Auto close after
@@ -660,7 +660,7 @@
 				</label>
 			</div>
 			<div>
-				<div class="grid grid-cols-1 gap-2 font-medium">
+				<div class="flex flex-col gap-2 font-medium">
 					<div>
 						Working hours
 						<i
@@ -746,7 +746,7 @@
 			have their own value keep it.
 		</p>
 		<div class="rounded-lg bg-gray-100 p-4 dark:bg-slate-800">
-			<div class="grid gap-4">
+			<div class="flex flex-col gap-4">
 				<label for="skipCloseRequest" class="font-medium">
 					Staff close without asking
 					<i
@@ -955,7 +955,7 @@
 					</label>
 				</div>
 
-			<div class="md:col-span-2">
+			<div>
 					<p class="mb-1 font-medium">Channel name emojis</p>
 					<p class="mb-2 text-base text-gray-500 dark:text-slate-400">
 						Shown at the start of a ticket channel's name. "None" means no emoji;

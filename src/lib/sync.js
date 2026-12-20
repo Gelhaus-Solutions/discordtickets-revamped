@@ -50,7 +50,23 @@ module.exports = async client => {
 			}
 			/** @type {import("discord.js").Guild} */
 			const guild = client.guilds.cache.get(ticket.guildId);
+			// An archived thread is never in the cache, so a missing entry proves
+			// nothing: ask Discord, and treat only Unknown Channel as deleted. Any
+			// other failure (rate limit, outage, missing access) leaves the ticket
+			// alone until the next start.
+			let gone = false;
 			if (guild && guild.available && !client.channels.cache.has(ticket.id)) {
+				try {
+					await client.channels.fetch(ticket.id);
+				} catch (error) {
+					if (error?.code === 10003) {
+						gone = true;
+					} else {
+						client.log.warn('Could not check whether the channel of ticket %s exists: %s', ticket.id, error?.message ?? error);
+					}
+				}
+			}
+			if (gone) {
 				deleted += 0;
 				try {
 					await client.tickets.finallyClose(ticket.id, { reason: 'channel deleted' });

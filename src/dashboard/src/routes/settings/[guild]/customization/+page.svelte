@@ -169,7 +169,7 @@
 			modified = true;
 		}
 	}}>
-		<div class="my-4 grid grid-cols-1 gap-8">
+		<div class="my-4 flex flex-col gap-8">
 			<!-- Bot Avatar -->
 			<div>
 				<label for="botAvatarInput" class="font-medium">

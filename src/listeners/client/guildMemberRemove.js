@@ -24,7 +24,28 @@ module.exports = class extends Listener {
 			guildId: member.guild.id,
 			reason: 'user left server',
 			userId: member.id,
-		}).catch(err => client.log.error(err));
+		}).catch(async err => {
+			// Closing is not allowed to depend on Temporal being reachable (see
+			// `acceptClose`), or tickets of members who left stay open for staff to
+			// find by hand. `finallyClose` claims each close, so a retry is harmless.
+			client.log.warn('Temporal is unavailable, closing the tickets of %s in-process: %s', member.id, err?.message ?? err);
+			try {
+				const tickets = await client.prisma.ticket.findMany({
+					select: { id: true },
+					where: {
+						createdById: member.id,
+						guildId: member.guild.id,
+						open: true,
+					},
+				});
+				for (const { id } of tickets) {
+					await client.tickets.finallyClose(id, { reason: 'user left server' })
+						.catch(error => client.log.error('In-process close of ticket %s failed: %s', id, error?.message ?? error));
+				}
+			} catch (error) {
+				client.log.error(error);
+			}
+		});
 
 		// No `member` capability: they are already gone, so an automation can act
 		// on their id but cannot fetch them.
