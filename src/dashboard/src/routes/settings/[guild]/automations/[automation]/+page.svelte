@@ -178,8 +178,10 @@
 		{#if !data.isNew}
 			<button
 				type="button"
-				disabled={testing}
-				title="Run the graph without touching Discord, to see which branch it takes"
+				disabled={testing || modified}
+				title={modified
+					? 'Save first, the test runs the saved automation'
+					: 'Run the graph without touching Discord, to see which branch it takes'}
 				class="rounded-lg bg-gray-200 px-4 py-2 font-medium transition duration-300 hover:bg-gray-300 disabled:opacity-50 dark:bg-slate-600 dark:hover:bg-slate-500"
 				onclick={test}
 			>
