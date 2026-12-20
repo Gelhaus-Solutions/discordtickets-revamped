@@ -7,6 +7,12 @@ Everything below the "Upstream history" heading is the changelog of
 was branched from at 4.0.50 and last took changes from at 4.0.51 — those version
 numbers are unrelated to ours.
 
+## [1.9.2](https://github.com/Gelhaus-Solutions/discordtickets-revamped/releases/tag/v1.9.2) (unreleased)
+
+### Bug fixes
+
+* **dashboard:** the category form no longer draws fields on top of each other
+
 ## [1.4.0](https://github.com/Gelhaus-Solutions/discordtickets-revamped/releases/tag/v1.4.0) (2026-07-26)
 
 ### Features
