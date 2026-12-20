@@ -149,6 +149,15 @@ module.exports.post = fastify => ({
 		delete data.inherited;
 		delete data.inheritable;
 
+		// A blank name would make Discord create an unnamed category.
+		for (const field of ['name', 'description']) {
+			if (typeof data[field] !== 'string' || data[field].trim() === '') {
+				const badRequest = new Error(`${field} is required`);
+				badRequest.statusCode = 400;
+				throw badRequest;
+			}
+		}
+
 		// A new category leaves inheritable fields unset, so the Discord category
 		// created below has to be given the *effective* staff roles rather than the
 		// (possibly absent) ones on the request.

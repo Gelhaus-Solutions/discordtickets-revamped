@@ -244,6 +244,16 @@ module.exports.patch = fastify => ({
 		delete data.closeRequestDefault;
 		delete data.feedbackDefault;
 
+		for (const field of ['name', 'description']) {
+			if (data[field] !== undefined && (typeof data[field] !== 'string' || data[field].trim() === '')) {
+				return res.code(400).send({
+					code: 'invalid_category',
+					errors: [{ message: `${field} cannot be empty` }],
+					statusCode: 400,
+				});
+			}
+		}
+
 		// A malformed opening-message layout must be rejected here: stored, it
 		// would break ticket creation for the whole category, and the failure
 		// would surface to members rather than to the admin who caused it.
