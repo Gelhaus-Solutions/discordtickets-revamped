@@ -11,10 +11,10 @@ export function flatten(object) {
 			} catch {
 				/* empty */
 			}
-		} else if (typeof v === 'object') {
+		} else if (v !== null && typeof v === 'object') {
 			v = flatten(v);
 		} else {
-			v = v.toString();
+			v = String(v);
 		}
 		entries.push([k, v]);
 	}

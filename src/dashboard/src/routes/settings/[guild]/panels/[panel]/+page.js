@@ -1,14 +1,13 @@
 import { error } from '@sveltejs/kit';
+import { fetchJSON } from '$lib/util/load.js';
 
 /** @type {import('./$types').PageLoad} */
 export async function load({ fetch, params }) {
 	const fetchOptions = { credentials: 'include' };
 
 	const [categories, channels, roles, settings, automations] = await Promise.all([
-		fetch(`/api/admin/guilds/${params.guild}/categories`, fetchOptions).then((r) => r.json()),
-		fetch(`/api/admin/guilds/${params.guild}/data?query=channels.cache`, fetchOptions).then(
-			(r) => r.json()
-		),
+		fetchJSON(fetch, `/api/admin/guilds/${params.guild}/categories`),
+		fetchJSON(fetch, `/api/admin/guilds/${params.guild}/data?query=channels.cache`),
 		// Only so the preview can turn `<@&id>` into a role name; a failure here
 		// costs a nicer mention chip, not the page.
 		fetch(`/api/admin/guilds/${params.guild}/data?query=roles.cache`, fetchOptions).then((r) =>

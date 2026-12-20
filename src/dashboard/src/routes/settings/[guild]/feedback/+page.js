@@ -1,3 +1,5 @@
+import { error, isHttpError } from '@sveltejs/kit';
+
 /** @type {import('./$types').PageLoad} */
 export async function load({ fetch, params }) {
 	const fetchOptions = { credentials: 'include' };
@@ -9,7 +11,11 @@ export async function load({ fetch, params }) {
 			fetch(`/api/admin/guilds/${params.guild}/categories`, fetchOptions)
 		]);
 
-		const feedbackData = feedbackRes.ok ? await feedbackRes.json() : { feedback: [] };
+		if (!feedbackRes.ok) {
+			const text = await feedbackRes.text();
+			error(feedbackRes.status, text || feedbackRes.statusText);
+		}
+		const feedbackData = await feedbackRes.json();
 		const analytics = analyticsRes.ok ? await analyticsRes.json() : null;
 		const categories = categoriesRes.ok ? await categoriesRes.json() : [];
 
@@ -59,25 +65,8 @@ export async function load({ fetch, params }) {
 			analytics
 		};
 	} catch (err) {
+		if (isHttpError(err)) throw err;
 		console.error('Failed to load feedback data:', err);
-		return {
-			feedback: [],
-			stats: {
-				total: 0,
-				rated: 0,
-				avgRating: 0,
-				byRating: {
-					5: 0,
-					4: 0,
-					3: 0,
-					2: 0,
-					1: 0
-				}
-			},
-			feedbackByCategory: {},
-			trend: [],
-			categories: [],
-			analytics: null
-		};
+		error(502, 'Failed to load feedback data');
 	}
 }

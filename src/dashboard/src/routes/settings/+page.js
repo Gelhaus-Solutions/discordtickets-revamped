@@ -1,7 +1,8 @@
+import { fetchJSON } from '$lib/util/load.js';
+
 /** @type {import('./$types').PageLoad} */
 export async function load({ fetch }) {
-	const fetchOptions = { credentials: 'include' };
 	return {
-		guilds: await (await fetch('/api/admin/guilds', fetchOptions)).json()
+		guilds: await fetchJSON(fetch, '/api/admin/guilds')
 	};
 }

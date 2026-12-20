@@ -1,4 +1,5 @@
 import { error } from '@sveltejs/kit';
+import { fetchJSON } from '$lib/util/load.js';
 
 /** @type {import('./$types').PageLoad} */
 export async function load({ fetch, params }) {
@@ -52,18 +53,13 @@ export async function load({ fetch, params }) {
 	return {
 		url,
 		category: body,
-		channels: await (
-			await fetch(`/api/admin/guilds/${params.guild}/data?query=channels.cache`, fetchOptions)
-		).json(),
-		roles: await (
-			await fetch(`/api/admin/guilds/${params.guild}/data?query=roles.cache`, fetchOptions)
-		).json(),
-		categories: await (
-			await fetch(`/api/admin/guilds/${params.guild}/categories`, fetchOptions)
-		).json(),
-		settings: await (
-			await fetch(`/api/admin/guilds/${params.guild}/settings`, fetchOptions)
-		).json(),
+		channels: await fetchJSON(
+			fetch,
+			`/api/admin/guilds/${params.guild}/data?query=channels.cache`
+		),
+		roles: await fetchJSON(fetch, `/api/admin/guilds/${params.guild}/data?query=roles.cache`),
+		categories: await fetchJSON(fetch, `/api/admin/guilds/${params.guild}/categories`),
+		settings: await fetchJSON(fetch, `/api/admin/guilds/${params.guild}/settings`),
 		// Only automations a button press can start: the opening message's ticket
 		// controls can carry buttons for them, and the API rejects the rest.
 		automations: await (async () => {
