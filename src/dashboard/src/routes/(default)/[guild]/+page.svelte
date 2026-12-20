@@ -205,7 +205,7 @@
 			<p class="text-base text-gray-500 dark:text-slate-400">{t('home.open_from_discord')}</p>
 		</div>
 	{:else}
-		<ul class="grid gap-2">
+		<ul class="flex flex-col gap-2">
 			{#each tickets as ticket (ticket.id)}
 				<li>
 					<a
@@ -256,7 +256,7 @@
 		{:else if !closed || closed.length === 0}
 			<p class="text-base text-gray-500 dark:text-slate-400">{t('home.no_closed_tickets')}</p>
 		{:else}
-			<ul class="mt-2 grid gap-2">
+			<ul class="mt-2 flex flex-col gap-2">
 				{#each closed as ticket (ticket.id)}
 					<li>
 						<!--
