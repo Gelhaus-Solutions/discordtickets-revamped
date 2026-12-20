@@ -11,6 +11,7 @@
 	import TextDisplayQuestion from './TextDisplayQuestion.svelte';
 	import RatingQuestion from './RatingQuestion.svelte';
 	import Required from '../Required.svelte';
+	import ErrorBox from '../ErrorBox.svelte';
 	import { questionsState } from '../state.svelte.js';
 	import { QUESTION_TYPES, applyTypeDefaults, kindOf } from './types.js';
 
@@ -35,6 +36,7 @@
 	);
 
 	let loading = $state({});
+	let failure = $state(null);
 	let expanded = $state(null);
 	let list = $state();
 
@@ -81,24 +83,31 @@
 			const confirmed = confirm('Are you sure? This will delete all responses.');
 			if (!confirmed) return false;
 			loading[q.id] = true;
-			const url = `${deleteEndpoint}/${q.id}`;
-			const response = await fetch(url, {
-				credentials: 'include',
-				method: 'DELETE'
-			});
-			loading[q.id] = false;
-			if (!response.ok) {
-				const body = await response.json();
-				console.log(body);
+			failure = null;
+			try {
+				const response = await fetch(`${deleteEndpoint}/${q.id}`, {
+					credentials: 'include',
+					method: 'DELETE'
+				});
+				if (!response.ok) {
+					failure = await response.json().catch(() => ({ message: response.statusText }));
+					return;
+				}
+			} catch (err) {
+				failure = err;
 				return;
+			} finally {
+				loading[q.id] = false;
 			}
 		}
 		const i = qS.questions.findIndex((x) => q.id === x.id);
 		qS.questions.splice(i, 1);
-		loading = false;
 	};
 </script>
 
+{#if failure}
+	<ErrorBox error={failure} />
+{/if}
 <div bind:this={list} class="list-group flex flex-col gap-2">
 	{#each qS.questions as q, i}
 		<div data-id={q.id} class="list-group-item rounded-xl bg-gray-100/50 p-4 dark:bg-slate-800/50">
