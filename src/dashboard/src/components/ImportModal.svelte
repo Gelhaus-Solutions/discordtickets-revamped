@@ -42,28 +42,35 @@
 		if (logsContainer) logsContainer.scrollTop = logsContainer.scrollHeight;
 	});
 
-	$effect(async () => {
-		if (file) {
-			loading = true;
-			let zip = await Zip.loadAsync(file);
-			let iconFile = zip.file('icon.png');
-			if (iconFile) {
-				iconUrl = `data:image/png;base64, ${await iconFile.async('base64')}`;
-			} else {
-				iconUrl = undefined;
-			}
+	$effect(() => {
+		if (!file) return;
+		loading = true;
+		(async () => {
 			try {
-				const data = JSON.parse(zip.comment);
-				comment = data;
-				exportedAt = new Intl.DateTimeFormat('default', {
-					dateStyle: 'long',
-					timeStyle: 'long'
-				}).format(new Date(comment.exportedAt));
+				const zip = await Zip.loadAsync(file);
+				const iconFile = zip.file('icon.png');
+				if (iconFile) {
+					iconUrl = `data:image/png;base64, ${await iconFile.async('base64')}`;
+				} else {
+					iconUrl = undefined;
+				}
+				try {
+					const data = JSON.parse(zip.comment);
+					comment = data;
+					exportedAt = new Intl.DateTimeFormat('default', {
+						dateStyle: 'long',
+						timeStyle: 'long'
+					}).format(new Date(comment.exportedAt));
+				} catch {
+					comment = false;
+				}
 			} catch {
+				iconUrl = undefined;
 				comment = false;
+			} finally {
+				loading = false;
 			}
-			loading = false;
-		}
+		})();
 	});
 
 	async function submit(event) {
@@ -71,17 +78,26 @@
 		allowClose = false;
 		submitted = true;
 		loading = true;
-		const data = new FormData(event.target);
-		const res = await fetch(`/api/admin/guilds/${$page.params.guild}/import`, {
-			method: 'POST',
-			body: data
-		});
-		const stream = res.body.pipeThrough(new TextDecoderStream());
-		for await (const chunk of stream) {
-			logs += chunk;
+		try {
+			const data = new FormData(event.target);
+			const res = await fetch(`/api/admin/guilds/${$page.params.guild}/import`, {
+				method: 'POST',
+				body: data
+			});
+			const stream = res.body.pipeThrough(new TextDecoderStream());
+			for await (const chunk of stream) {
+				logs += chunk;
+			}
+		} catch (err) {
+			const message = String(err?.message ?? err).replace(
+				/[&<>]/g,
+				(c) => `&#${c.charCodeAt(0)};`
+			);
+			logs += `\n<span class="font-bold text-red-500 dark:text-red-200">${message}</span>\n`;
+		} finally {
+			loading = false;
+			allowClose = true;
 		}
-		loading = false;
-		allowClose = true;
 	}
 	/**
 	 * * this comment ensures these styles are included in the build (they are streamed from the server)

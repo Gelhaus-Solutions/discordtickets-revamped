@@ -9,7 +9,7 @@
 
 <h1 class="m-4 text-center text-4xl font-bold">Categories</h1>
 <div class="m-2 mx-auto max-w-lg p-4">
-	<div class="grid grid-cols-1 gap-4">
+	<div class="flex flex-col gap-4">
 		<a href="./categories/new">
 			<div
 				class="link rounded-xl bg-gray-100 p-4 text-center text-lg font-semibold shadow-sm dark:bg-slate-800"

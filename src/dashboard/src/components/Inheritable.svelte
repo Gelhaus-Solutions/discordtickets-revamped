@@ -28,6 +28,9 @@
 	 * @property {'placeholder'|'preview'} [mode]
 	 * @property {(v: any) => string} [format] how to render `inherited` as text
 	 * @property {boolean} [disabled]
+	 * @property {boolean} [large] the control holds buttons or editors of its own;
+	 *   it is grouped under the label instead of wrapped in it, so a click inside
+	 *   it cannot activate the label's first button
 	 * @property {import('svelte').Snippet} [help] extra copy under the control
 	 * @property {import('svelte').Snippet<[{ value: any, setValue: (v: any) => void, placeholder: string, inheriting: boolean }]>} control
 	 */
@@ -41,6 +44,7 @@
 		mode = 'placeholder',
 		format = (v) => String(v ?? ''),
 		disabled = false,
+		large = false,
 		help,
 		control
 	} = $props();
@@ -57,6 +61,8 @@
 
 	const setValue = (v) => (value = v);
 
+	const labelId = $props.id();
+
 	/**
 	 * Start overriding, seeded with a *copy* of the inherited value.
 	 *
@@ -69,8 +75,13 @@
 </script>
 
 <div class:opacity-50={disabled}>
-	<label class="font-medium">
-		{label}
+	<svelte:element
+		this={large ? 'div' : 'label'}
+		class="font-medium"
+		role={large ? 'group' : undefined}
+		aria-labelledby={large ? labelId : undefined}
+	>
+		<span id={labelId}>{label}</span>
 		{#if title}
 			<i
 				class="fa-solid fa-circle-question cursor-help text-gray-500 dark:text-slate-400"
@@ -95,7 +106,7 @@
 		{:else}
 			{@render control({ value, setValue, placeholder, inheriting })}
 		{/if}
-	</label>
+	</svelte:element>
 
 	<p class="mt-1 text-sm text-gray-500 dark:text-slate-400">
 		{#if inheriting}

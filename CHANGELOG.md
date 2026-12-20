@@ -7,6 +7,31 @@ Everything below the "Upstream history" heading is the changelog of
 was branched from at 4.0.50 and last took changes from at 4.0.51 — those version
 numbers are unrelated to ours.
 
+## [1.9.2](https://github.com/Gelhaus-Solutions/discordtickets-revamped/releases/tag/v1.9.2) (unreleased)
+
+### Bug fixes
+
+* **dashboard:** the category form no longer draws fields on top of each other
+* **tickets:** a restart no longer closes open thread and forum tickets whose archived thread was not cached
+* **tickets:** `/move`, `/escalate` and the move automation refuse a category of another server
+* **tickets:** a ticket whose channel could not be moved or escalated keeps its old category
+* **tickets:** a ticket that fails while it is being opened no longer leaves an open ticket, a channel, a cooldown or an unanswered reply behind
+* **tickets:** opening a ticket from a message that was deleted meanwhile works
+* **tickets:** staff are told when a closed ticket's channel cannot be deleted
+* **tickets:** thread and forum categories no longer answer "category full" at 50 tickets
+* **tickets:** a temporary Discord error no longer closes a live ticket at its inactivity warning
+* **tickets:** the tickets of a member who leaves are closed even when Temporal is unreachable
+* **dashboard:** removing a saved category question now deletes it, and a failed delete shows its error
+* **dashboard:** a failed category or settings save no longer leaves new questions that cannot be removed
+* **dashboard:** the import window no longer locks when the upload stream fails, and a file that is not a backup no longer leaves it loading
+* **dashboard:** the category form requires a name, description, emoji and opening message, and the API refuses an empty name or description
+* **dashboard:** an unreadable cooldown, auto close or stale duration is reported instead of saved as something else
+* **dashboard:** the settings, category, panel and feedback pages show the error when the bot cannot be reached instead of crashing
+* **dashboard:** the unsaved changes warning covers questions, blocks and overrides on the category page, and the panel page has one
+* **dashboard:** clicking inside the custom close request editor no longer toggles its first button
+* **dashboard:** the automation Test button is disabled while there are unsaved changes
+* **dashboard:** the staff channel location resets when its type changes, error boxes handle empty fields, and a malformed server link gives a 404
+
 ## [1.4.0](https://github.com/Gelhaus-Solutions/discordtickets-revamped/releases/tag/v1.4.0) (2026-07-26)
 
 ### Features

@@ -9,6 +9,7 @@ const { isStaff } = require('../../lib/users');
 const { resolveCategory } = require('../../lib/settings/inheritance');
 const { buildOverwrites } = require('../../lib/tickets/channels');
 const {
+	categoryInGuild,
 	emojiSettingsFor,
 	managedPrefix,
 	renderChannelName,
@@ -114,7 +115,7 @@ module.exports = class EscalateSlashCommand extends SlashCommand {
 		// roles holds NULL in those columns, and both are used below to build a
 		// channel name and a permission overwrite list.
 		const newCategory = await client.tickets.getCategory(newCategoryId);
-		if (!newCategory) {
+		if (!categoryInGuild(newCategory, ticket.guildId)) {
 			return await interaction.editReply({
 				embeds: [
 					new ExtendedEmbedBuilder({
@@ -149,22 +150,6 @@ module.exports = class EscalateSlashCommand extends SlashCommand {
 				});
 			}
 		}
-
-		// Update ticket category in DB
-		await client.prisma.ticket.update({
-			data: { category: { connect: { id: newCategory.id } } },
-			where: { id: ticket.id },
-		});
-
-		// Update in-memory counters
-		const $counters = client.tickets.$count.categories;
-		$counters[newCategory.id] ??= {};
-		const $old = $counters[ticket.categoryId] ?? {};
-		const $new = $counters[newCategory.id];
-		if ($old.total > 0) $old.total--;
-		if ($old[ticket.createdById] > 0) $old[ticket.createdById]--;
-		$new.total = ($new.total ?? 0) + 1;
-		$new[ticket.createdById] = ($new[ticket.createdById] ?? 0) + 1;
 
 		// Preserve whatever prefix the *destination* category gives this ticket —
 		// its emoji settings may differ from the old category's, which is a
@@ -209,6 +194,23 @@ module.exports = class EscalateSlashCommand extends SlashCommand {
 				reason: `Escalated by ${interaction.user.username}`,
 			});
 		}
+
+		// Update the ticket's category in the DB, after the channel edit so a
+		// Discord failure leaves the row where it was
+		await client.prisma.ticket.update({
+			data: { category: { connect: { id: newCategory.id } } },
+			where: { id: ticket.id },
+		});
+
+		// Update in-memory counters
+		const $counters = client.tickets.$count.categories;
+		$counters[newCategory.id] ??= {};
+		const $old = $counters[ticket.categoryId] ?? {};
+		const $new = $counters[newCategory.id];
+		if ($old.total > 0) $old.total--;
+		if ($old[ticket.createdById] > 0) $old[ticket.createdById]--;
+		$new.total = ($new.total ?? 0) + 1;
+		$new[ticket.createdById] = ($new[ticket.createdById] ?? 0) + 1;
 
 		// Ping the receiving team
 		const pingRoles = Array.isArray(newCategory.pingRoles) ? newCategory.pingRoles : [];

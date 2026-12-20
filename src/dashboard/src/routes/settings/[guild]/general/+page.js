@@ -1,4 +1,5 @@
 import { error } from '@sveltejs/kit';
+import { fetchJSON } from '$lib/util/load.js';
 /** @type {import('./$types').PageLoad} */
 export async function load({ fetch, params }) {
 	const fetchOptions = { credentials: 'include' };
@@ -10,19 +11,15 @@ export async function load({ fetch, params }) {
 	} else {
 		return {
 			settings: body,
-			channels: await (
-				await fetch(
-					`/api/admin/guilds/${params.guild}/data?query=channels.cache`,
-					fetchOptions
-				)
-			).json(),
-			locales: await (await fetch('/api/locales', fetchOptions)).json(),
-			roles: await (
-				await fetch(
-					`/api/admin/guilds/${params.guild}/data?query=roles.cache`,
-					fetchOptions
-				)
-			).json()
+			channels: await fetchJSON(
+				fetch,
+				`/api/admin/guilds/${params.guild}/data?query=channels.cache`
+			),
+			locales: await fetchJSON(fetch, '/api/locales'),
+			roles: await fetchJSON(
+				fetch,
+				`/api/admin/guilds/${params.guild}/data?query=roles.cache`
+			)
 		};
 	}
 }

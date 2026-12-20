@@ -1513,5 +1513,116 @@ const ticket = (over = {}) => ({
 		});
 	}
 
+	/* ──────────────────────────── moving a ticket ─────────────────────────── */
+
+	// A category id is global. Moving a ticket into another server's category
+	// would re-point the row, the counters and the staff roles at that server.
+	if (!fs.existsSync(path.join(root, 'dist', 'temporal'))) {
+		console.log('  skip  moving a ticket (run `npm run temporal.build` to include these)');
+	} else {
+		const { moveTicket } = require(path.join(root, 'src', 'lib', 'tickets', 'mutations'));
+
+		await t('a category of another server is refused and nothing is written', async () => {
+			const writes = [];
+			const counters = { 10: { total: 1 } };
+			const client = {
+				channels: { fetch: async () => null },
+				guilds: { cache: new Map() },
+				prisma: {
+					ticket: {
+						findUnique: async () => ({
+							category: {
+								guildId: 'g1',
+								id: 10,
+							},
+							categoryId: 10,
+							createdById: 'u1',
+							guild: { id: 'g1' },
+							guildId: 'g1',
+							id: 't1',
+						}),
+						update: async args => writes.push(args),
+					},
+				},
+				tickets: {
+					$count: { categories: counters },
+					getCategory: async () => ({
+						guildId: 'g2',
+						id: 20,
+					}),
+				},
+			};
+			const result = await moveTicket(client, {
+				categoryId: 20,
+				ticketId: 't1',
+			});
+			assert.strictEqual(result.ok, false);
+			assert.strictEqual(result.reason, 'unknown_category');
+			assert.strictEqual(writes.length, 0);
+			assert.strictEqual(counters[20], undefined);
+			assert.strictEqual(counters[10].total, 1);
+		});
+
+		await t('/escalate refuses a category of another server and nothing is written', async () => {
+			const EscalateSlashCommand = require(path.join(root, 'src', 'commands', 'slash', 'escalate'));
+			const writes = [];
+			const replies = [];
+			const counters = { 10: { total: 1 } };
+			const client = {
+				i18n: { getLocale: () => key => key },
+				keyv: { get: async () => null },
+				prisma: {
+					ticket: {
+						findUnique: async () => ({
+							category: {
+								guildId: 'g1',
+								id: 10,
+							},
+							categoryId: 10,
+							createdById: 'u1',
+							guild: {
+								errorColour: 'Red',
+								id: 'g1',
+								locale: 'en-GB',
+							},
+							guildId: 'g1',
+							id: 't1',
+						}),
+						update: async args => writes.push(args),
+					},
+				},
+				supers: ['staff'],
+				tickets: {
+					$count: { categories: counters },
+					getCategory: async () => ({
+						guildId: 'g2',
+						id: 20,
+					}),
+				},
+			};
+			const command = Object.create(EscalateSlashCommand.prototype);
+			command.client = client;
+			await command.run({
+				channel: { id: 't1' },
+				deferReply: async () => undefined,
+				editReply: async reply => replies.push(reply),
+				guild: {
+					client,
+					iconURL: () => null,
+					id: 'g1',
+				},
+				options: {
+					getInteger: () => 20,
+					getString: () => null,
+				},
+				user: { id: 'staff' },
+			});
+			assert.strictEqual(replies.length, 1);
+			assert.strictEqual(writes.length, 0);
+			assert.strictEqual(counters[20], undefined);
+			assert.strictEqual(counters[10].total, 1);
+		});
+	}
+
 	console.log(`\n${pass} passed\n`);
 })();

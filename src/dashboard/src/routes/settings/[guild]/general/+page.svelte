@@ -4,6 +4,7 @@
 	import { page } from '$app/stores';
 	import zones from '$lib/timezones.json';
 	import ms from 'ms';
+	import { duration } from '$lib/util/duration.js';
 	import { fade } from 'svelte/transition';
 	import Required from '$components/Required.svelte';
 	import EmojiPicker from '$components/EmojiPicker.svelte';
@@ -346,8 +347,10 @@
 			// error = null;
 			loading = true;
 			const json = { ...settings };
-			json.autoClose = settings.autoClose ? ms(settings.autoClose) : null;
-			json.staleAfter = settings.staleAfter ? ms(settings.staleAfter) : null;
+			json.autoClose = settings.autoClose ? duration('Auto close', settings.autoClose) : null;
+			json.staleAfter = settings.staleAfter
+				? duration('Stale after', settings.staleAfter)
+				: null;
 			// if (json.autoClose !== null && json.staleAfter === null)
 			// 	throw new Error('autoClose cannot be set unless staleAfter is also set.');
 			if (autoTag !== 'custom') json.autoTag = autoTag;
@@ -356,7 +359,7 @@
 			json.workingHours = settings.workingHours.map((v) => (v.length === 0 ? null : v));
 			// Empty means "no server default", so it goes back as null rather than 0.
 			const cooldown = String(defaultCooldown ?? '').trim();
-			json.cooldown = cooldown === '' ? null : ms(cooldown) || 0;
+			json.cooldown = cooldown === '' ? null : duration('Cooldown', cooldown);
 			// `null` keeps the built-in form; a list — even an empty one — is a
 			// server-wide decision. The whole form is sent, so a removed question is
 			// simply absent from it.
@@ -364,8 +367,7 @@
 				? fqS.questions.map((q) => {
 						const problem = validateQuestion(q);
 						if (problem) throw new Error(`The "${q.label}" feedback question ${problem}`);
-						delete q._real;
-						return q;
+						return { ...q, _real: undefined };
 					})
 				: null;
 			// Derived sidecars from the GET; the API ignores them, but they have no
@@ -418,7 +420,7 @@
 		</p>
 	</div>
 	<form onsubmit={preventDefault(() => submit())} onchange={() => (modified = true)}>
-		<div class="my-4 grid grid-cols-1 gap-8">
+		<div class="my-4 flex flex-col gap-8">
 			<div>
 				<label class="font-medium">
 					Auto close after
@@ -658,7 +660,7 @@
 				</label>
 			</div>
 			<div>
-				<div class="grid grid-cols-1 gap-2 font-medium">
+				<div class="flex flex-col gap-2 font-medium">
 					<div>
 						Working hours
 						<i
@@ -744,7 +746,7 @@
 			have their own value keep it.
 		</p>
 		<div class="rounded-lg bg-gray-100 p-4 dark:bg-slate-800">
-			<div class="grid gap-4">
+			<div class="flex flex-col gap-4">
 				<label for="skipCloseRequest" class="font-medium">
 					Staff close without asking
 					<i
@@ -953,7 +955,7 @@
 					</label>
 				</div>
 
-			<div class="md:col-span-2">
+			<div>
 					<p class="mb-1 font-medium">Channel name emojis</p>
 					<p class="mb-2 text-base text-gray-500 dark:text-slate-400">
 						Shown at the start of a ticket channel's name. "None" means no emoji;

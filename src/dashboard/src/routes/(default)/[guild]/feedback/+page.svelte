@@ -210,7 +210,7 @@
 				Bars rather than a chart: five rows with their own numbers beside them
 				need no axis, and this stays readable without loading Chart.js.
 			-->
-			<ul class="grid gap-2">
+			<ul class="flex flex-col gap-2">
 				{#each [...STARS].reverse() as star (star)}
 					{@const count = ratingCounts[star] ?? 0}
 					<li class="flex items-center gap-3 text-sm">
