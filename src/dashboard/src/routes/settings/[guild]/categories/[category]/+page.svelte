@@ -2,6 +2,7 @@
 	import { run, preventDefault } from 'svelte/legacy';
 
 	import ms from 'ms';
+	import { duration } from '$lib/util/duration.js';
 	import { displayEmoji } from '$lib/emoji.js';
 	import EmojiPicker from '$components/EmojiPicker.svelte';
 	import { renderMarkdown } from '$lib/markdown.js';
@@ -31,7 +32,7 @@
 	const FEEDBACK_LIMIT = 5;
 	import Required from '$components/Required.svelte';
 	import Inheritable from '$components/Inheritable.svelte';
-	import { onMount } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { beforeNavigate } from '$app/navigation';
 	import ErrorBox from '$components/ErrorBox.svelte';
 	import BlockEditor from '$components/BlockEditor/BlockEditor.svelte';
@@ -47,7 +48,6 @@
 	/** @type {Props} */
 	let { data } = $props();
 
-	let modified = $state(false);
 
 	// `messageLayout` is nullable: a category that has never been opened in the
 	// block editor keeps using its plain `openingMessage` text, and the bot
@@ -282,6 +282,24 @@
 				? '0'
 				: ms(category.cooldown);
 
+	// The whole edit state as JSON, so any change counts, not only the ones the
+	// form's `change` event reports (adding or dragging a question, the block
+	// editor, Override and Reset). Taken after the first render, because a few
+	// fields are normalised on mount and that is not an edit.
+	const snapshot = () =>
+		JSON.stringify({
+			category,
+			feedbackQuestions: fqS.questions,
+			overridesFeedback,
+			questions: qS.questions
+		});
+	let saved = $state();
+	const modified = $derived(saved !== undefined && snapshot() !== saved);
+
+	onMount(() => {
+		tick().then(() => (saved = untrack(snapshot)));
+	});
+
 	let error = $state(null);
 	let loadingSubmit = $state(false);
 	let loadingDelete = $state(false);
@@ -295,7 +313,7 @@
 			if (category.discordCategory === 'new') json.discordCategory = null;
 			// Empty means inherit, so it goes back as null rather than 0.
 			const cooldown = String(category.cooldown ?? '').trim();
-			json.cooldown = cooldown === '' ? null : ms(cooldown) || 0;
+			json.cooldown = cooldown === '' ? null : duration('Cooldown', cooldown);
 
 			// Derived, read-only sidecars from the GET. The API strips them too,
 			// but sending them back is noise at best and confusing in a diff.
@@ -306,6 +324,15 @@
 			if (json.channelMode === 'THREAD' || json.channelMode === 'FORUM') {
 				json.totalLimit = null;
 			}
+
+			// The form is `novalidate`, so the browser does not check these.
+			json.name = String(json.name ?? '').trim();
+			json.description = String(json.description ?? '').trim();
+			if (json.name === '') throw new Error('Name is required.');
+			if (json.description === '') throw new Error('Description is required.');
+			if (String(json.emoji ?? '').trim() === '') throw new Error('Emoji is required.');
+			if (!useBlockEditor && String(json.openingMessage ?? '').trim() === '')
+				throw new Error('Opening message is required.');
 
 			if (json.name.length > 30)
 				throw new Error(`The name is too long (${json.name.length}>30).`);
@@ -325,8 +352,7 @@
 			json.questions = qS.questions.map((q) => {
 				const problem = validateQuestion(q);
 				if (problem) throw new Error(`The "${q.label}" question ${problem}`);
-				delete q._real;
-				return q;
+				return { ...q, _real: undefined };
 			});
 
 			// `null` keeps inheriting; a list — even an empty one — is an override.
@@ -336,8 +362,7 @@
 				? fqS.questions.map((q) => {
 						const problem = validateQuestion(q);
 						if (problem) throw new Error(`The "${q.label}" feedback question ${problem}`);
-						delete q._real;
-						return q;
+						return { ...q, _real: undefined };
 					})
 				: null;
 
@@ -360,7 +385,7 @@
 			if (!response.ok) {
 				throw body;
 			} else {
-				modified = false;
+				saved = snapshot();
 				window.location = './';
 			}
 		} catch (err) {
@@ -439,7 +464,6 @@
 	<form
 		novalidate
 		onsubmit={preventDefault(() => submit())}
-		onchange={() => (modified = true)}
 		class="my-4"
 	>
 		<div class="grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-12">
@@ -647,7 +671,21 @@
 								class="fa-solid fa-circle-question cursor-help text-gray-500 dark:text-slate-400"
 								title="A forum cannot hold a private post, so a forum category always gets a channel."
 							></i>
-							<select class="input form-select" bind:value={category.staffChannelMode}>
+							<select
+								class="input form-select"
+								bind:value={category.staffChannelMode}
+								onchange={(event) => {
+									// The location list is per type; a parent of the other type is not
+									// one of its options and the API would refuse it.
+									const type = event.currentTarget.value === 'CHANNEL' ? 4 : 0;
+									const parent = channels.find(
+										(c) => c.id === category.staffChannelParent
+									);
+									if (parent && parent.type !== type) {
+										category.staffChannelParent = null;
+									}
+								}}
+							>
 								{#each staffChannelModes as mode}
 									<option value={mode.value || null} class="p-1">
 										{mode.label}
@@ -716,6 +754,7 @@
 				<div class:opacity-50={category.skipCloseRequest === true}>
 					<Inheritable
 						label="Close request message"
+						large
 						title="What the member sees when staff ask to close their ticket."
 						mode="placeholder"
 						bind:value={category.closeRequestLayout}
@@ -988,7 +1027,6 @@
 								class="underline"
 								onclick={() => {
 									overridesFeedback = false;
-									modified = true;
 								}}
 							>
 								Reset to server default
@@ -1013,7 +1051,6 @@
 												)
 											);
 									overridesFeedback = true;
-									modified = true;
 								}}
 							>
 								Override
@@ -1463,7 +1500,9 @@
 							</div>
 						{/if}
 						<div>
-							<CategoryQuestions />
+							<CategoryQuestions
+								deleteEndpoint={category.id ? `${url}/questions` : null}
+							/>
 						</div>
 						{#if qS.questions.length < 5}
 							<div class="text-center">
