@@ -452,8 +452,11 @@ module.exports = class TicketManager {
 			}
 		}
 
+		// Only CHANNEL mode has a total limit: the dashboard drops it for THREAD and
+		// FORUM categories, which then inherit the default and would answer
+		// "category full" at the 51st ticket.
 		const totalCount = await this.getTotalCount(category.id);
-		if (totalCount >= category.totalLimit) {
+		if ((category.channelMode === 'CHANNEL' || !category.channelMode) && totalCount >= category.totalLimit) {
 			// Try backup category first before erroring
 			if (category.backupCategoryId && !skipRatelimit) {
 				return this.create({
@@ -744,256 +747,275 @@ module.exports = class TicketManager {
 			channel = created.channel;
 		}
 
-		// Scans the whole layout, not just `openingMessage` — once the text lives
-		// in blocks, testing the raw column alone would leave {avgResponseTime}
-		// rendering as `undefined`.
-		const needsStats = categoryNeedsStats(category);
-		const statsCacheKey = `cache/category-stats/${categoryId}`;
-		let stats = await this.client.keyv.get(statsCacheKey);
-		if (needsStats && !stats) {
-			const closedTickets = await this.client.prisma.ticket.findMany({
-				select: {
-					closedAt: true,
-					createdAt: true,
-					feedback: { select: { rating: true } },
-					firstResponseAt: true,
-				},
-				where: {
-					categoryId: category.id,
-					firstResponseAt: { not: null },
-					open: false,
-				},
-			});
-			const {
-				avgResolutionTime,
-				avgResponseTime,
-			} = await getAverageTimes(closedTickets);
-			const avgRating = await getAverageRating(closedTickets);
-			stats = {
-				avgRating: avgRating.toFixed(1),
-				avgResolutionTime: ms(avgResolutionTime, { long: true }),
-				avgResponseTime: ms(avgResponseTime, { long: true }),
-			};
-			this.client.keyv.set(statsCacheKey, stats, ms('1h'));
-		}
-
-		// The whole message — ping line, body, answers, controls — comes from the
-		// category's block layout. A Components v2 message cannot carry `content`
-		// or `embeds` at all, so the role pings that used to live in `content` are
-		// a text component now, and `allowedMentions` has to be explicit or they
-		// would not notify anyone.
-		//
-		// Rendered from `submitted` rather than re-read from the interaction: the
-		// previous version called `getTextInputValue()` on every question, including
-		// the non-TEXT ones the answer list above deliberately skipped, so a single
-		// select or checkbox would have thrown here.
-		const renderOpeningMessage = () => buildOpeningMessage(this.client, {
-			answers: submitted
-				? submitted.map(a => ({
-					label: a.question.label,
-					value: formatAnswer(a.question, a.value, { getMessage }),
-				}))
-				: null,
-			category,
-			creator,
-			creatorId: interaction.user.id,
-			guild,
-			number,
-			stats,
-			topic,
-		});
-		const openingMessageData = renderOpeningMessage();
-
-		// For FORUM mode, the opening message is created in threads.create()
-		// For other modes, we send a new message
-		let sent;
-		if (channelMode === 'FORUM') {
-			const created = await createChannel(this.client, {
-				guild,
-				message: openingMessageData,
-				mode: 'FORUM',
-				name: { text: channelName },
-				parentId: category.threadChannelId || category.discordCategory,
-				reason: createReason,
-			});
-			if (!created.ok) return await creationFailed(created.reason);
-			channel = created.channel;
-			sent = created.message;
-			if (!sent) throw new Error(`Failed to fetch opening message for forum ticket ${channel.id}. The message may not exist or the bot may be missing permissions.`);
-		} else {
-			// CHANNEL and THREAD modes: send a new message with embeds and components
-			sent = await channel.send(openingMessageData);
-		}
-
-		// Files uploaded through the modal live on an ephemeral CDN URL that expires
-		// within a day, so anything stored as-is would be a dead link by the time
-		// anyone read the transcript. Re-posting them into the ticket gives them a
-		// permanent URL *and* puts them where the archiver will capture them.
-		if (await this.repostUploads(submitted, channel)) {
-			await sent.edit(renderOpeningMessage()).catch(error =>
-				this.client.log.warn('Failed to update opening message with re-posted uploads: %s', error.message));
-		}
-
-		sent.pin({ reason: 'Ticket opening message' })
-			.then(() => {
-				const recent = channel.messages.cache.last(3);
-				for (const message of recent) {
-					if (message.system) {
-						message
-							.delete({ reason: 'Cleaning up system message' })
-							.catch(() => this.client.log.warn('Failed to delete system pin message'));
-					}
-				}
-			})
-			.catch(this.client.log.error);
-
 		/** @type {import("discord.js").Message|undefined} */
 		let message;
-		if (referencesMessageId) {
-			/** @type {import("discord.js").Message} */
-			message = await interaction.channel.messages.fetch(referencesMessageId);
-			if (message) {
-				// not worth the effort of making system messages work atm
-				if (message.system || !message.content) {
-					referencesMessageId = null;
-					message = null;
-				} else {
-					if (!message.member) {
-						try {
-							message.member = await message.guild.members.fetch(message.author.id);
-						} catch {
-							this.client.log.verbose('Failed to fetch member %s of %s', message.author.id, message.guild.id);
+		let data;
+
+		// Everything from here to the insert can throw (a query, the layout, an
+		// encrypt, the reply), and by now the channel exists with nothing behind it.
+		// One cleanup takes it down and answers the member.
+		try {
+			// Scans the whole layout, not just `openingMessage` — once the text lives
+			// in blocks, testing the raw column alone would leave {avgResponseTime}
+			// rendering as `undefined`.
+			const needsStats = categoryNeedsStats(category);
+			const statsCacheKey = `cache/category-stats/${categoryId}`;
+			let stats = await this.client.keyv.get(statsCacheKey);
+			if (needsStats && !stats) {
+				const closedTickets = await this.client.prisma.ticket.findMany({
+					select: {
+						closedAt: true,
+						createdAt: true,
+						feedback: { select: { rating: true } },
+						firstResponseAt: true,
+					},
+					where: {
+						categoryId: category.id,
+						firstResponseAt: { not: null },
+						open: false,
+					},
+				});
+				const {
+					avgResolutionTime,
+					avgResponseTime,
+				} = await getAverageTimes(closedTickets);
+				const avgRating = await getAverageRating(closedTickets);
+				stats = {
+					avgRating: avgRating.toFixed(1),
+					avgResolutionTime: ms(avgResolutionTime, { long: true }),
+					avgResponseTime: ms(avgResponseTime, { long: true }),
+				};
+				this.client.keyv.set(statsCacheKey, stats, ms('1h'));
+			}
+
+			// The whole message — ping line, body, answers, controls — comes from the
+			// category's block layout. A Components v2 message cannot carry `content`
+			// or `embeds` at all, so the role pings that used to live in `content` are
+			// a text component now, and `allowedMentions` has to be explicit or they
+			// would not notify anyone.
+			//
+			// Rendered from `submitted` rather than re-read from the interaction: the
+			// previous version called `getTextInputValue()` on every question, including
+			// the non-TEXT ones the answer list above deliberately skipped, so a single
+			// select or checkbox would have thrown here.
+			const renderOpeningMessage = () => buildOpeningMessage(this.client, {
+				answers: submitted
+					? submitted.map(a => ({
+						label: a.question.label,
+						value: formatAnswer(a.question, a.value, { getMessage }),
+					}))
+					: null,
+				category,
+				creator,
+				creatorId: interaction.user.id,
+				guild,
+				number,
+				stats,
+				topic,
+			});
+			const openingMessageData = renderOpeningMessage();
+
+			// For FORUM mode, the opening message is created in threads.create()
+			// For other modes, we send a new message
+			let sent;
+			if (channelMode === 'FORUM') {
+				const created = await createChannel(this.client, {
+					guild,
+					message: openingMessageData,
+					mode: 'FORUM',
+					name: { text: channelName },
+					parentId: category.threadChannelId || category.discordCategory,
+					reason: createReason,
+				});
+				if (!created.ok) return await creationFailed(created.reason);
+				channel = created.channel;
+				sent = created.message;
+				if (!sent) throw new Error(`Failed to fetch opening message for forum ticket ${channel.id}. The message may not exist or the bot may be missing permissions.`);
+			} else {
+				// CHANNEL and THREAD modes: send a new message with embeds and components
+				sent = await channel.send(openingMessageData);
+			}
+
+			// Files uploaded through the modal live on an ephemeral CDN URL that expires
+			// within a day, so anything stored as-is would be a dead link by the time
+			// anyone read the transcript. Re-posting them into the ticket gives them a
+			// permanent URL *and* puts them where the archiver will capture them.
+			if (await this.repostUploads(submitted, channel)) {
+				await sent.edit(renderOpeningMessage()).catch(error =>
+					this.client.log.warn('Failed to update opening message with re-posted uploads: %s', error.message));
+			}
+
+			sent.pin({ reason: 'Ticket opening message' })
+				.then(() => {
+					const recent = channel.messages.cache.last(3);
+					for (const message of recent) {
+						if (message.system) {
+							message
+								.delete({ reason: 'Cleaning up system message' })
+								.catch(() => this.client.log.warn('Failed to delete system pin message'));
 						}
 					}
-					channel.send({
-						embeds: [
-							new ExtendedEmbedBuilder()
-								.setColor(category.guild.primaryColour)
-								.setTitle(getMessage('ticket.references_message.title'))
-								.setDescription(
-									getMessage('ticket.references_message.description', {
-										author: message.author.toString(),
-										timestamp: `<t:${Math.ceil(message.createdTimestamp / 1000)}:R>`,
-										url: message.url,
-									})),
-							new ExtendedEmbedBuilder({
-								iconURL: guild.iconURL(),
-								text: category.guild.footer,
-							})
-								.setColor(category.guild.primaryColour)
-								.setAuthor({
-									iconURL: message.member?.displayAvatarURL(),
-									name: message.member?.displayName || 'Unknown',
+				})
+				.catch(this.client.log.error);
+
+			if (referencesMessageId) {
+				/** @type {import("discord.js").Message} */
+				message = await interaction.channel.messages.fetch(referencesMessageId).catch(() => null);
+				if (!message) {
+					// The source message was deleted since the member picked it.
+					referencesMessageId = null;
+				} else {
+					// not worth the effort of making system messages work atm
+					if (message.system || !message.content) {
+						referencesMessageId = null;
+						message = null;
+					} else {
+						if (!message.member) {
+							try {
+								message.member = await message.guild.members.fetch(message.author.id);
+							} catch {
+								this.client.log.verbose('Failed to fetch member %s of %s', message.author.id, message.guild.id);
+							}
+						}
+						channel.send({
+							embeds: [
+								new ExtendedEmbedBuilder()
+									.setColor(category.guild.primaryColour)
+									.setTitle(getMessage('ticket.references_message.title'))
+									.setDescription(
+										getMessage('ticket.references_message.description', {
+											author: message.author.toString(),
+											timestamp: `<t:${Math.ceil(message.createdTimestamp / 1000)}:R>`,
+											url: message.url,
+										})),
+								new ExtendedEmbedBuilder({
+									iconURL: guild.iconURL(),
+									text: category.guild.footer,
 								})
-								.setDescription(message.content.substring(0, 1000) + (message.content.length > 1000 ? '...' : '')),
-						],
+									.setColor(category.guild.primaryColour)
+									.setAuthor({
+										iconURL: message.member?.displayAvatarURL(),
+										name: message.member?.displayName || 'Unknown',
+									})
+									.setDescription(message.content.substring(0, 1000) + (message.content.length > 1000 ? '...' : '')),
+							],
+						}).catch(this.client.log.error);
+					}
+
+				}
+			} else if (referencesTicketId) {
+				// TODO: add portal url
+				const ticket = await this.client.prisma.ticket.findUnique({ where: { id: referencesTicketId } });
+				if (!ticket) {
+					referencesTicketId = null;
+				} else {
+					const embed = new ExtendedEmbedBuilder({
+						iconURL: guild.iconURL(),
+						text: category.guild.footer,
+					})
+						.setColor(category.guild.primaryColour)
+						.setTitle(getMessage('ticket.references_ticket.title'))
+						.setDescription(getMessage('ticket.references_ticket.description'))
+						.setFields([
+							{
+								inline: true,
+								name: getMessage('ticket.references_ticket.fields.number'),
+								value: inlineCode(ticket.number),
+							},
+							{
+								inline: true,
+								name: getMessage('ticket.references_ticket.fields.date'),
+								value: `<t:${Math.ceil(ticket.createdAt / 1000)}:f>`,
+							},
+						]);
+					if (ticket.topic) {
+						embed.addFields({
+							inline: false,
+							name: getMessage('ticket.references_ticket.fields.topic'),
+							value: await crypto.queue(w => w.decrypt(ticket.topic)),
+						});
+					}
+					channel.send({
+						components: category.guild.archive
+							? [
+								new ActionRowBuilder()
+									.addComponents(
+										new ButtonBuilder()
+											.setCustomId(JSON.stringify({
+												action: 'transcript',
+												ticket: referencesTicketId,
+											}))
+											.setStyle(ButtonStyle.Primary)
+											.setEmoji(getMessage('buttons.transcript.emoji'))
+											.setLabel(getMessage('buttons.transcript.text')),
+
+									),
+							]
+							: [],
+						embeds: [embed],
 					}).catch(this.client.log.error);
 				}
-
 			}
-		} else if (referencesTicketId) {
-			// TODO: add portal url
-			const ticket = await this.client.prisma.ticket.findUnique({ where: { id: referencesTicketId } });
-			if (!ticket) {
-				referencesTicketId = null;
-			} else {
-				const embed = new ExtendedEmbedBuilder({
-					iconURL: guild.iconURL(),
-					text: category.guild.footer,
-				})
-					.setColor(category.guild.primaryColour)
-					.setTitle(getMessage('ticket.references_ticket.title'))
-					.setDescription(getMessage('ticket.references_ticket.description'))
-					.setFields([
-						{
-							inline: true,
-							name: getMessage('ticket.references_ticket.fields.number'),
-							value: inlineCode(ticket.number),
-						},
-						{
-							inline: true,
-							name: getMessage('ticket.references_ticket.fields.date'),
-							value: `<t:${Math.ceil(ticket.createdAt / 1000)}:f>`,
-						},
-					]);
-				if (ticket.topic) {
-					embed.addFields({
-						inline: false,
-						name: getMessage('ticket.references_ticket.fields.topic'),
-						value: await crypto.queue(w => w.decrypt(ticket.topic)),
-					});
-				}
-				channel.send({
-					components: category.guild.archive
-						? [
-							new ActionRowBuilder()
-								.addComponents(
-									new ButtonBuilder()
-										.setCustomId(JSON.stringify({
-											action: 'transcript',
-											ticket: referencesTicketId,
-										}))
-										.setStyle(ButtonStyle.Primary)
-										.setEmoji(getMessage('buttons.transcript.emoji'))
-										.setLabel(getMessage('buttons.transcript.text')),
 
-								),
-						]
-						: [],
-					embeds: [embed],
-				}).catch(this.client.log.error);
-			}
-		}
-
-		const data = {
-			// Nobody has replied yet, so the ticket starts out waiting on staff.
-			// The migration backfills nothing, but a ticket opened from here on
-			// reads correctly in the dashboard from the moment it exists rather
-			// than looking the same as one that has already been answered.
-			awaitingResponseFrom: 'STAFF',
-			category: { connect: { id: categoryId } },
-			createdBy: {
-				connectOrCreate: {
-					create: { id: interaction.user.id },
-					where: { id: interaction.user.id },
+			data = {
+				// Nobody has replied yet, so the ticket starts out waiting on staff.
+				// The migration backfills nothing, but a ticket opened from here on
+				// reads correctly in the dashboard from the moment it exists rather
+				// than looking the same as one that has already been answered.
+				awaitingResponseFrom: 'STAFF',
+				category: { connect: { id: categoryId } },
+				createdBy: {
+					connectOrCreate: {
+						create: { id: interaction.user.id },
+						where: { id: interaction.user.id },
+					},
 				},
-			},
-			guild: { connect: { id: category.guild.id } },
-			id: channel.id,
-			number,
-			openingMessageId: sent.id,
-			topic: topic ? await crypto.queue(w => w.encrypt(topic)) : null,
-		};
-		if (referencesTicketId) data.referencesTicket = { connect: { id: referencesTicketId } };
-		if (submitted) {
-			data.questionAnswers = {
-				createMany: {
-					data: await Promise.all(submitted.map(async a => ({
-						questionId: a.question.id,
-						userId: interaction.user.id,
-						value: a.value ? await crypto.queue(w => w.encrypt(a.value)) : '',
-					}))),
-				},
+				guild: { connect: { id: category.guild.id } },
+				id: channel.id,
+				number,
+				openingMessageId: sent.id,
+				topic: topic ? await crypto.queue(w => w.encrypt(topic)) : null,
 			};
+			if (referencesTicketId) data.referencesTicket = { connect: { id: referencesTicketId } };
+			if (submitted) {
+				data.questionAnswers = {
+					createMany: {
+						data: await Promise.all(submitted.map(async a => ({
+							questionId: a.question.id,
+							userId: interaction.user.id,
+							value: a.value ? await crypto.queue(w => w.encrypt(a.value)) : '',
+						}))),
+					},
+				};
+			}
+
+			await interaction.editReply({
+				components: [],
+				embeds: [
+					new ExtendedEmbedBuilder({
+						iconURL: guild.iconURL(),
+						text: category.guild.footer,
+					})
+						.setColor(category.guild.successColour)
+						.setTitle(getMessage('ticket.created.title'))
+						.setDescription(getMessage('ticket.created.description', { channel: channel.toString() })),
+				],
+			});
+
+		} catch (error) {
+			this.client.log.warn.tickets('An error occurred whilst preparing ticket', channel?.id);
+			this.client.log.error.tickets(error);
+			await channel?.delete('Ticket creation failed').catch(() => null);
+			if (this.$numbers[category.guild.id] === number) this.$numbers[category.guild.id] -= 1;
+			return await creationFailed('create_failed');
 		}
 
-		await interaction.editReply({
-			components: [],
-			embeds: [
-				new ExtendedEmbedBuilder({
-					iconURL: guild.iconURL(),
-					text: category.guild.footer,
-				})
-					.setColor(category.guild.successColour)
-					.setTitle(getMessage('ticket.created.title'))
-					.setDescription(getMessage('ticket.created.description', { channel: channel.toString() })),
-			],
-		});
-
+		let counted = false;
 		try {
 			const ticket = await this.client.prisma.ticket.create({ data });
 			this.$count.categories[categoryId].total++;
 			this.$count.categories[categoryId][creator.id]++;
+			counted = true;
 
 			// Start the durable per-ticket inactivity workflow (unless public bot).
 			if (process.env.PUBLIC_BOT !== 'true') {
@@ -1070,6 +1092,29 @@ module.exports = class TicketManager {
 			this.client.log.warn.tickets('An error occurred whilst creating ticket', channel.id);
 			this.client.log.error.tickets(ref);
 			this.client.log.error.tickets(error);
+
+			// The row may already exist when the failure came after the insert. Left
+			// open, it would count against the member's and the category's limits for
+			// a channel that is gone, and the inactivity workflow started above would
+			// keep waking up for it. Its answers and archive rows cascade.
+			//
+			// First, before the channel goes: `channelDelete` closes a ticket whose
+			// row it still finds open, which would count the close a second time and
+			// DM the member a transcript for a ticket that never opened.
+			await this.client.prisma.ticket.deleteMany({ where: { id: channel.id } })
+				.catch(err => this.client.log.error.tickets(err));
+			temporal.cancelStaleWorkflow(channel.id).catch(() => {});
+			if (counted) {
+				const counts = this.$count.categories[categoryId];
+				counts.total = Math.max(0, counts.total - 1);
+				counts[creator.id] = Math.max(0, counts[creator.id] - 1);
+			}
+
+			// The cooldown starts at the insert; a member whose ticket was taken back
+			// down would otherwise wait it out for nothing.
+			if (counted && category.cooldown) {
+				await this.client.keyv.delete(cooldownKey(category.id, creator.id)).catch(() => null);
+			}
 
 			// The channel/thread exists in Discord by this point, with its
 			// overwrites and pinned opening message — but there is no ticket row
@@ -1753,9 +1798,16 @@ module.exports = class TicketManager {
 		const guild = ticket.guild;
 		const getMessage = this.client.i18n.getLocale(guild.locale);
 		const closeCommand = this.client.application.commands.cache.find(c => c.name === 'close');
-		const channel = this.client.channels.cache.get(ticketId) || await this.client.channels.fetch(ticketId).catch(() => null);
+		let fetchError;
+		const channel = this.client.channels.cache.get(ticketId) || await this.client.channels.fetch(ticketId).catch(error => {
+			fetchError = error;
+			return null;
+		});
 		if (!channel) {
-			await this.finallyClose(ticketId, { reason: 'channel deleted' });
+			// Only Unknown Channel means it is gone; a timeout, a 5xx or a missing
+			// access on an archived thread says nothing about the ticket.
+			if (fetchError?.code === 10003) await this.finallyClose(ticketId, { reason: 'channel deleted' });
+			else this.client.log.warn('Could not fetch the channel of ticket %s: %s', ticketId, fetchError?.message ?? fetchError);
 			return null;
 		}
 
@@ -2371,6 +2423,28 @@ module.exports = class TicketManager {
 	}
 
 	/**
+	 * The row is already closed but the channel is still there, readable by the
+	 * member, because the bot cannot delete it (no Manage Channels, or the delete
+	 * failed). Nothing else would say so, so it goes in the log and in the channel.
+	 *
+	 * @param {import("discord.js").TextChannel} channel
+	 * @param {object} ticket
+	 */
+	async reportUndeleted(channel, ticket) {
+		this.client.log.warn('Closed ticket %s but could not delete its channel: the bot needs Manage Channels', ticket.id);
+		await channel.send({
+			embeds: [
+				new ExtendedEmbedBuilder({
+					iconURL: channel.guild?.iconURL(),
+					text: ticket.guild.footer,
+				})
+					.setColor(ticket.guild.errorColour)
+					.setDescription('This ticket is closed, but the bot could not delete this channel. Give it the Manage Channels permission, or delete the channel by hand.'),
+			],
+		}).catch(err => this.client.log.warn('Could not report the undeleted channel of ticket %s: %s', ticket.id, err.message));
+	}
+
+	/**
 	 * Apply the rename owed to a ticket's waiting-on-staff status changing.
 	 *
 	 * The entry point for `awaitingRenameWorkflow`. Like the deferred rename it
@@ -2583,9 +2657,12 @@ module.exports = class TicketManager {
 					}).catch(err => this.client.log.warn('Failed to close thread %s: %s', ticket.id, err.message));
 				} else if (channel.deletable) {
 					await channel.delete(closeReason);
+				} else {
+					await this.reportUndeleted(channel, ticket);
 				}
 			} catch (err) {
 				this.client.log.warn('Failed to close channel/thread %s: %s', ticket.id, err.message);
+				if (!channel.isThread?.() && channelMode === 'CHANNEL') await this.reportUndeleted(channel, ticket);
 			}
 		}
 
