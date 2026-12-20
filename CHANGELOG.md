@@ -7,6 +7,21 @@ Everything below the "Upstream history" heading is the changelog of
 was branched from at 4.0.50 and last took changes from at 4.0.51 — those version
 numbers are unrelated to ours.
 
+## [1.9.2](https://github.com/Gelhaus-Solutions/discordtickets-revamped/releases/tag/v1.9.2) (unreleased)
+
+### Bug fixes
+
+* **dashboard:** removing a saved category question now deletes it, and a failed delete shows its error
+* **dashboard:** a failed category or settings save no longer leaves new questions that cannot be removed
+* **dashboard:** the import window no longer locks when the upload stream fails, and a file that is not a backup no longer leaves it loading
+* **dashboard:** the category form requires a name, description, emoji and opening message, and the API refuses an empty name or description
+* **dashboard:** an unreadable cooldown, auto close or stale duration is reported instead of saved as something else
+* **dashboard:** the settings, category, panel and feedback pages show the error when the bot cannot be reached instead of crashing
+* **dashboard:** the unsaved changes warning covers questions, blocks and overrides on the category page, and the panel page has one
+* **dashboard:** clicking inside the custom close request editor no longer toggles its first button
+* **dashboard:** the automation Test button is disabled while there are unsaved changes
+* **dashboard:** the staff channel location resets when its type changes, error boxes handle empty fields, and a malformed server link gives a 404
+
 ## [1.4.0](https://github.com/Gelhaus-Solutions/discordtickets-revamped/releases/tag/v1.4.0) (2026-07-26)
 
 ### Features
