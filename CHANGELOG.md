@@ -4,10 +4,10 @@ This fork has its own release line starting at `v1.0.0`. Full notes for each
 release are on the [releases page](https://github.com/Gelhaus-Solutions/discordtickets-revamped/releases).
 Everything below the "Upstream history" heading is the changelog of
 [discord-tickets/bot](https://github.com/discord-tickets/bot), which this fork
-was branched from at 4.0.50 and last took changes from at 4.0.51 — those version
+was branched from at 4.0.50 and last took changes from at 4.0.51; those version
 numbers are unrelated to ours.
 
-## [1.9.2](https://github.com/Gelhaus-Solutions/discordtickets-revamped/releases/tag/v1.9.2) (unreleased)
+## [1.9.2](https://github.com/Gelhaus-Solutions/discordtickets-revamped/releases/tag/v1.9.2) (2026-12-20)
 
 ### Bug fixes
 
@@ -36,20 +36,20 @@ numbers are unrelated to ours.
 
 ### Features
 
-* **temporal:** all async and scheduled work (stale tickets, auto-close, cron, transcript export/import) now runs on a Temporal cluster instead of in-process timers — a Temporal cluster is required from this release on
+* **temporal:** all async and scheduled work (stale tickets, auto-close, cron, transcript export/import) now runs on a Temporal cluster instead of in-process timers: a Temporal cluster is required from this release on
 * **temporal:** search attributes, workflow queries, a reconfigure Update, a reopen grace window and durable export/import
 * embedded Temporal worker with Worker Deployment versioning (build id from the git SHA)
 
 ### Breaking changes
 
-* SQLite support removed — `DB_PROVIDER` must be `mysql` or `postgresql`
+* SQLite support removed: `DB_PROVIDER` must be `mysql` or `postgresql`
 * `TEMPORAL_ADDRESS` and `TEMPORAL_PORT` are required; mTLS is on by default (`TEMPORAL_TLS_ENABLED`)
 
 ## [1.3.0](https://github.com/Gelhaus-Solutions/discordtickets-revamped/releases/tag/v1.3.0) (2026-04-25)
 
 ### Security
 
-* addresses 18 security advisories (`GSSA-2026-04-*`) — see the [release notes](https://github.com/Gelhaus-Solutions/discordtickets-revamped/releases/tag/v1.3.0). Upgrading is strongly recommended.
+* addresses 18 security advisories (`GSSA-2026-04-*`); see the [release notes](https://github.com/Gelhaus-Solutions/discordtickets-revamped/releases/tag/v1.3.0). Upgrading is strongly recommended.
 
 ## [1.2.0](https://github.com/Gelhaus-Solutions/discordtickets-revamped/releases/tag/v1.2.0) (2026-04-15)
 
