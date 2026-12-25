@@ -251,6 +251,14 @@ commands:
     topic:
       name: sujet
       description: Changer le sujet d'un ticket
+    rename:
+      invalid:
+        title: Nom invalide
+      options:
+        name:
+          name: nom
+      not_staff:
+        title: ❌ Erreur
   user:
     create:
       name: Créer un ticket pour un membre
